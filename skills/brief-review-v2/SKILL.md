@@ -36,7 +36,7 @@ These resolve oscillation hazards specific to brief review. The hosting skill ap
 
 **P-BRIEF-GOAL-VERIFIABILITY — Each Goal must have a verifiable success criterion.** "Better discoverability" is invalid; "the home screen shows a 'recently ranked by friends' row above the watchlist" is valid. A finding requesting more specific *implementation* of a Goal is invalid (that's engineering-plan territory); a finding requesting a verifiable success criterion for a vague Goal is valid.
 
-**P-BRIEF-GOAL-OUTCOME-SCOPE — Goals state outcomes, name their domain, and name their authoritative signal.** Three failure shapes, all valid findings (see `principles.md` § Outcome-scope parity). (1) A Goal phrased as a bare mechanism — "using an allowlist/ML approach", "via a dedupe step", "with an LLM pass" — is a finding: the technique is satisfiable on one surface while the outcome ships on none whole. The fix is to rewrite the Goal as the observable result, NOT to demand more implementation detail (that would contradict P-BRIEF-WHAT-NOT-HOW; the mechanism moves to the engineering plan, it does not get expanded in the brief). This rule is the *durable* fix and is load-bearing: the engineering-plan-layer Scope-fidelity Adversary is defeated by a mechanism-phrased Goal — a reader taking the mechanism words literally-disjunctively acquits a plan that ran one technique on one surface and another on another. The downstream parity check only becomes reliable once the Goal is outcome-phrased, so this is a finding to hold firm on, not a stylistic nicety. (2) A Goal carrying a domain quantifier ("every", "across", "all", "any", "going forward", "at every surface") that does not name the domain it ranges over — which surfaces, media types, call paths, cohorts — is a finding: an unnamed domain cannot be checked for coverage downstream, so a subset delivery passes review and the gap surfaces only at PR review or as a half-shipped feature. (3) A Goal whose outcome must be judged on a distinguished signal — "the same junk verdict that governs the purge", "judged on the work itself", "on the restored author links" — that does not name that authoritative signal is a finding: without it named, the downstream adversary cannot detect delivery on a weaker-substitute proxy or an irreversible action taken before the signal exists. A finding demanding the domain or signal be named is valid; a finding demanding an exact enumeration the brief author cannot know yet (e.g., every file path) is invalid — the domain and signal are product-level (surfaces, cohorts, media types, "the confident classifier verdict"), not implementation-level.
+**P-BRIEF-GOAL-OUTCOME-SCOPE — Goals state outcomes, name their domain, and name their authoritative signal.** Three failure shapes, all valid findings (see `principles.md` § Outcome-scope parity). (1) A Goal phrased as a bare mechanism — "using an allowlist/ML approach", "via a dedupe step", "with an LLM pass" — is a finding: the technique is satisfiable on one surface while the outcome ships on none whole. The fix is to rewrite the Goal as the observable result, not to demand more implementation detail (that would contradict P-BRIEF-WHAT-NOT-HOW; the mechanism moves to the engineering plan, it does not get expanded in the brief). This rule is the *durable* fix and is load-bearing: the engineering-plan-layer Scope-fidelity Adversary is defeated by a mechanism-phrased Goal — a reader taking the mechanism words literally-disjunctively acquits a plan that ran one technique on one surface and another on another. The downstream parity check only becomes reliable once the Goal is outcome-phrased, so this is a finding to hold firm on, not a stylistic nicety. (2) A Goal carrying a domain quantifier ("every", "across", "all", "any", "going forward", "at every surface") that does not name the domain it ranges over — which surfaces, media types, call paths, cohorts — is a finding: an unnamed domain cannot be checked for coverage downstream, so a subset delivery passes review and the gap surfaces only at PR review or as a half-shipped feature. (3) A Goal whose outcome must be judged on a distinguished signal — "the same junk verdict that governs the purge", "judged on the work itself", "on the restored author links" — that does not name that authoritative signal is a finding: without it named, the downstream adversary cannot detect delivery on a weaker-substitute proxy or an irreversible action taken before the signal exists. A finding demanding the domain or signal be named is valid; a finding demanding an exact enumeration the brief author cannot know yet (e.g., every file path) is invalid — the domain and signal are product-level (surfaces, cohorts, media types, "the confident classifier verdict"), not implementation-level.
 
 **P-BRIEF-GOAL-MEASURE — Each Goal names the check that proves it shipped whole.** The `Measured by:` clause is a query, a named test, a CI gate, or a counted set — the thing you would run to answer *"did this ship whole, or on a subset?"* A Goal with no such clause is a valid finding, because completeness that cannot be checked cannot be defended: the engineering plan narrows the domain, every conformance gate passes, and the gap surfaces at PR review or in production. This is the direct upstream fix for the outcome-scope parity failure in `principles.md`. Two invalid finding shapes: demanding an adoption or usage percentage (this project is pre-launch with no users, so those thresholds are unfalsifiable — the honest threshold is a *domain plus a check*), and demanding the clause name the delivering chunk (that is the engineering plan's `Verified by` column; this names the check, not the chunk).
 
@@ -52,17 +52,9 @@ These resolve oscillation hazards specific to brief review. The hosting skill ap
 
 ## Active blocker classes
 
-From `~/.claude/skills/_review-common/blocker-classes.md`:
+Definitions: `~/.claude/skills/_review-common/blocker-classes.md` § Universal blocker classes and § Brief-only. The full active-class list is at §3e below.
 
-- `STRUCTURAL_LINT_FAILED` — `/plan-lint --type brief` exited 1. Stage 0's lint gate short-circuited the review before the inline shape check ran.
-- `STRUCTURAL_SHAPE_FAILED` — Stage 0's inline shape check short-circuited the review because required sections are missing, banned content categories appeared, or frontmatter is malformed. The brief is unprosecutable until shape is fixed.
-- `STABLE_DISAGREEMENT` — two personas filed contradictory fixes on the same brief span.
-- `OPEN_QUESTION` — a finding the orchestrator cannot auto-resolve (typically: a brief Goal contradicts the parent spec, and the user must arbitrate "amend the brief or amend the spec?"). Also the class for a Goal that annexes a sibling brief's surface — which brief owns the unit is a director call, and applying either answer here would re-cut a boundary the spec bound.
-- `FIX_INTRODUCED_PREMISE_INVERSION` — orchestrator's applied fix rewrote brief prose that asserts a claim about the spec, project memory, or category invariants, but the claim does not survive verification. Working tree dirty.
-- `POLISH_PLATEAU` — Tier-2 weight non-zero but ≤ floor (4). Non-blocking.
-- `REPO_STATE_DRIFT` — `git rev-parse HEAD` changed mid-review. User re-runs.
-
-`STRUCTURAL_SHAPE_FAILED` is the brief-layer-only class, registered in `_review-common/blocker-classes.md` under §Brief-only. It covers what the linter cannot: a brief is prose, so section presence, banned content categories, and implementation creep are read inline in Stage 0 after `/plan-lint --type brief` has cleared the mechanical floor. Two gates, two classes, in that order.
+Brief-specific notes: `STRUCTURAL_SHAPE_FAILED` covers what the linter cannot — section presence, banned content categories, implementation creep — and runs after `/plan-lint --type brief` clears the mechanical floor (two gates, two classes, in that order). `OPEN_QUESTION` here typically means a brief Goal contradicts the parent spec ("amend the brief or amend the spec?"), or a Goal annexes a sibling brief's surface — a director call, since applying either answer would re-cut a boundary the spec bound. `FIX_INTRODUCED_PREMISE_INVERSION` here means an orchestrator fix rewrote brief prose asserting a claim about the spec, project memory, or category invariants that does not survive verification.
 
 ## Usage
 
@@ -121,7 +113,7 @@ Load each from `personas/{name}.md`. Reviewed by every listed persona in paralle
 
 ```
 Status-frontmatter check         (deterministic, hard short-circuit, runs first)
-   ↓ Status: needs-user-input → REFUSE, point user back at /brief-author; stop
+   ↓ Status: needs-user-input → refuse, point user back at /brief-author; stop
 Stage 0: Structural Shape Check  (deterministic, hard short-circuit)
    ↓ runs /plan-lint --type brief; FAIL → emit STRUCTURAL_LINT_FAILED, stop
    ↓ then verifies required sections, banned-pattern absence, frontmatter shape;
@@ -160,13 +152,13 @@ There is no inner loop. If blockers remain, the user resolves them and re-invoke
 
 ---
 
-## Status-frontmatter check (MANDATORY, HARD SHORT-CIRCUIT, RUNS FIRST)
+## Status-frontmatter check (short-circuits, runs first)
 
 `Read` the brief's YAML frontmatter. Extract the `Status:` value.
 
 `Status:` is a binary mid-cycle signal: `needs-user-input` (mid-cycle) or absent (ready). All other lifecycle signals (post-merge, archived, in-progress) come from git/PR state, not frontmatter.
 
-- **`Status: needs-user-input`** → stop. Do NOT spawn Stage 0 or anything after. The brief is mid-cycle by design (the partial draft was written by `/brief-author`'s NEEDS_USER_INPUT path with a `## Pending blockers` section appended; the user is between resolving blockers and re-invoking the author skill). Emit:
+- **`Status: needs-user-input`** → stop. Do not spawn Stage 0 or anything after. The brief is mid-cycle by design (the partial draft was written by `/brief-author`'s NEEDS_USER_INPUT path with a `## Pending blockers` section appended; the user is between resolving blockers and re-invoking the author skill). Emit:
 
   ```
   BRIEF: <brief-path>
@@ -183,11 +175,11 @@ There is no inner loop. If blockers remain, the user resolves them and re-invoke
   to no-Status-field state.
   ```
 
-- **No `Status:` field, OR any other value** → proceed normally. The Round Memory Pass below consults the brief-author sidecar at `~/.claude/cache/author-state/<feature>__brief.json`; if `authoring_mode: "draft"` is set there (the brief was written via `/brief-author --draft`, skipping ground-truth and self-prosecution), the verdict surfaces a draft warning. Persona prosecution still runs.
+- **No `Status:` field, OR any other value** → proceed normally. The Round Memory Pass below consults the brief-author sidecar at `~/.claude/cache/author-state/<feature>__brief.json`; if `authoring_mode: "draft"` is set there (the brief was written via `/brief-author --draft`, skipping ground-truth and the scope checks), the verdict surfaces a draft warning. Persona prosecution still runs.
 
 The check is deterministic and runs before any LLM judgment.
 
-## Stage 0 — Structural Shape Check (MANDATORY, HARD SHORT-CIRCUIT)
+## Stage 0 — Structural Shape Check (short-circuits)
 
 Stage 0 has two halves, run in order: the deterministic lint floor, then the inline shape check that covers what the linter cannot judge.
 
@@ -273,7 +265,7 @@ These signal the brief drifted into engineering-plan territory. Same fenced-bloc
 (SELECT|INSERT|UPDATE|DELETE|CREATE TABLE)\s+\w+
 ```
 
-Cohort references like "the `externalId` field" in Problem/Solution prose context are NOT matches — the schema-column regex requires the literal noun (`column` / `field` / `enum`) to precede the quoted identifier, so prose mentions of "the `externalId` field" in a Problem statement don't fire (no `column` or `enum` precedes the quoted token there).
+Cohort references like "the `externalId` field" in Problem/Solution prose context are not matches — the schema-column regex requires the literal noun (`column` / `field` / `enum`) to precede the quoted identifier, so prose mentions of "the `externalId` field" in a Problem statement don't fire (no `column` or `enum` precedes the quoted token there).
 
 The path-citation regex is applied to brief prose with backtick-fenced spans excluded. A reference like `` `src/lib/externalApi.ts` `` inside a sentence is fine; an unfenced `src/lib/externalApi.ts:42` is HARD.
 
@@ -310,7 +302,7 @@ Why short-circuit: a persona reviewing a brief with a missing Goals section prod
 
 Same purpose as the sister skills, same mechanism — `~/.claude/skills/_review-common/round-memory.md`.
 
-The brief layer has a unique additional carry-forward source: the brief-author's sidecar at `~/.claude/cache/author-state/<feature>__brief.json`. The author skill already verified claims and applied self-prosecution; the reviewer must consult the sidecar to skip re-prosecuting what the author already arbitrated.
+The brief layer has a unique additional carry-forward source: the brief-author's sidecar at `~/.claude/cache/author-state/<feature>__brief.json`. The author skill already verified claims; the reviewer consults the sidecar to skip re-prosecuting them.
 
 **Non-convergence tripwire (Feature-surface gate).** After loading state, evaluate the tripwire from `~/.claude/skills/_review-common/feature-surface-gate.md` § Non-convergence tripwire: `round_number >= 5` AND (open-blocker count not strictly decreasing over the last 3 entries of `open_blocker_history`, OR current `open_question_count >= 8`; cold-history fallback: `prior_blockers` length ≥ 8). Fired → file `FEATURE_NONCONVERGENCE` (HIGH), spawn the split-proposal agent (`model: "sonnet"`) per the gate file, render the proposal as a director decision in the verdict. On EVERY verdict, append `{round, open_blocker_count, open_question_count}` to `open_blocker_history` in the state file. Additionally: Stage 2 runs the Goal-cohesion check (trigger filter + adversary per the gate file's § Goal-cohesion check, spawned with the persona batch), filing `BRIEF_SCOPE_BUNDLE` — suppressed only by a bound size-acceptance row.
 
@@ -319,7 +311,7 @@ The brief layer has a unique additional carry-forward source: the brief-author's
 Location, schema, load rules, capture priority, and persist rules: `~/.claude/skills/_review-common/round-memory.md`. Read it. The brief layer adds:
 
 - **Slug** — `<feature>__brief`, from `features/<feature>/brief.md`.
-- **Extra field** — `author_sidecar_consulted: { sidecar_path, sidecar_present, claims_verified_skipped, self_prosecution_findings_skipped }`, written every round per the consultation below.
+- **Extra field** — `author_sidecar_consulted: { sidecar_path, sidecar_present, claims_verified_skipped }`, written every round per the consultation below.
 - **Blocker classes seen here** — `STRUCTURAL_LINT_FAILED`, `STRUCTURAL_SHAPE_FAILED`, `BRIEF_SCOPE_BUNDLE`, `FEATURE_NONCONVERGENCE`, `REMEDIATION_INCOMPLETE`, `DECISIONS_PROVENANCE_GAP`, plus the universal `STABLE_DISAGREEMENT` / `OPEN_QUESTION` / `FIX_INTRODUCED_PREMISE_INVERSION`. The last two are filed by the Remediation-completeness sub-pass below and are **exempt from `recently_resolved_blockers` carry-forward** — each is an assertion about the completeness of the carry-forward record itself, so retracting it against that record is circular. `DECISIONS_PROVENANCE_GAP` is additionally exempt from decisions-log-first retraction.
 - **Extra field** — `remediation_completeness`, the per-blocker result of the sub-pass below. One entry per prior-round blocker, never sampled.
 
@@ -327,15 +319,14 @@ Location, schema, load rules, capture priority, and persist rules: `~/.claude/sk
 
 Read `~/.claude/cache/author-state/<feature>__brief.json` if it exists. Extract:
 
-- `claims_verified` count and `ground_truth_log` entries with outcome `verified` / `verified_softened` / `corrected`. These are claims the brief-author already grounded; Stage 2 personas MUST NOT re-prosecute them as hallucinations.
-- `self_prosecution_findings` — findings the author skill already filed and resolved at write time. Stage 2 personas MUST NOT re-file them.
+- `claims_verified` count and `ground_truth_log` entries with outcome `verified` / `verified_softened` / `corrected`. These are claims the brief-author already grounded; Stage 2 personas must not re-prosecute them as hallucinations.
 - `authoring_residual` — LOW residuals under the polish floor that the author skill explicitly accepted. These are not blockers; surface in the verdict as informational only.
 
 If sidecar is absent (the brief was hand-written, not authored through `/brief-author`), record `author_sidecar_consulted.sidecar_present: false` and proceed; Stage 2 personas have full prosecution latitude.
 
 If sidecar's `last_brief_sha256` differs from the current brief's SHA, the user edited the brief manually after authoring. Treat the sidecar's `claims_verified` as a *hint* (the author verified these against the prior version), not a binding skip-list — Stage 2 may re-prosecute spans where the user-edit overlaps an author-verified claim.
 
-### Remediation-completeness pass (round_number > 1, MANDATORY)
+### Remediation-completeness pass (round_number > 1)
 
 Stage 3's same-round re-prosecution and its post-fix premise verification both scope to the **orchestrator's own** edits, inside the round that made them. Neither can see the remediation the *user* writes **between** rounds, which is the larger surface: a `NEEDS USER INPUT` verdict hands back N blockers, the user edits the brief, and the next round meets that new text with ordinary prosecution latitude and nothing else. The recurring failure is not a bad fix — it is a fix that lands in the Goal that motivated the blocker and never reaches what is coupled to it, so the blocker reads as closed while its consequences are unbuilt. `prior_blockers` and `recently_resolved_blockers` are consulted only to *retract* re-prosecution; nothing verifies *completion*. This pass is that check, and it runs before Stage 2 so its findings enter as `pre_resolved_hard_findings`.
 
@@ -355,9 +346,9 @@ Per the shared file, plus `author_sidecar_consulted` ← what was consulted this
 
 ---
 
-## Stage 1 — Ground truth pass (MANDATORY, MOSTLY MECHANICAL)
+## Stage 1 — Ground truth pass (mostly mechanical)
 
-Produces an `audit_report` per brief. Stage 2 personas MUST NOT re-prosecute facts already verified here.
+Produces an `audit_report` per brief. Stage 2 personas must not re-prosecute facts already verified here.
 
 **LLM-judgment carve-out.** Sub-passes 1a-1c are fully mechanical (file Reads, regex matches, substring overlaps). Sub-pass 1d (brief style supplements) makes two lightweight LLM judgment calls (Goal verifiability, Non-goal reality) that no regex can capture. These are bounded — the questions are "is this Goal observable?" / "is this Non-goal a real scope kill?" — and each finding is filed at SOFT MEDIUM under the corresponding P-BRIEF-* policy. The orchestrator does not auto-fix; the user arbitrates at Stage 3 if disputed. The sister skills' Stage 1 sub-passes stay fully mechanical because the chunk/engineering-plan layer has `/plan-lint` to handle structural concerns; the brief layer has no equivalent, so 1d picks up the slack.
 
@@ -518,7 +509,7 @@ Bulleted facts list (not verbose YAML). Include:
 - brief_style: goal_verifiability_findings, non_goal_reality_findings, open_question_form_findings, cohort_citation_findings
 - stage_1_fixes_applied
 - pre_resolved_hard_findings
-- author_sidecar_consulted: claims_verified_skipped, self_prosecution_findings_skipped
+- author_sidecar_consulted: claims_verified_skipped
 
 ---
 
@@ -536,6 +527,7 @@ Use the template in `~/.claude/skills/_review-common/agent-prompt.md`. Substitut
 - `{audit_report_bullets}` — Stage 1 audit (compact bullets)
 - `{pre_resolved_hard_findings}` — anything Stage 1 already raised
 - `{active_critical_pair_subset}` — `P-CLASS-SCOPE, P-FULL-FILE, P-BRIEF-WHAT-NOT-HOW, P-BRIEF-GOAL-VERIFIABILITY, P-BRIEF-GOAL-OUTCOME-SCOPE, P-BRIEF-NON-GOAL-REALITY, P-BRIEF-PROBLEM-CONCRETENESS, P-BRIEF-OPEN-QUESTION-FORM, P-BRIEF-COHORT-CITATION`
+- `{settled_sections}` / `{last_clean_round}` — per `_review-common/round-memory.md` § Settled-section bar: the H2 sections whose hash matches `clean_section_hashes`, and `last_clean_round`; `none` / `n/a` before the first clean verdict
 - `{target_locator}` — the brief path
 - `{how_to_get_it}` — `Read <brief_path>`; agents Read source-of-truth files (spec.md, CLAUDE.md, project memory, decisions.md, persona files) on demand
 - `{pr_description_or_brief_mapping}` — N/A (the brief IS the artifact under review; there's no upstream brief mapping)
@@ -543,17 +535,16 @@ Use the template in `~/.claude/skills/_review-common/agent-prompt.md`. Substitut
 - `{skill_specific_preamble}` — none (the author-side `premise_interrogation: passed/failed` doesn't run at review time; Stage 1's three trace blocks are the equivalent ground-truth substitute)
 - `{skill_specific_resets_block}` — none (RESETs are an engineering-plan-only mechanism; briefs don't have an environment-vs-plan separation)
 
-The brief content is small enough to pass inline (typically <200 lines). The orchestrator does NOT inline source-of-truth file contents — agents Read on demand.
+The brief content is small enough to pass inline (typically <200 lines). The orchestrator does not inline source-of-truth file contents — agents Read on demand.
 
 ### Author-sidecar consultation in agent prompts
 
 When the brief-author sidecar is present, prepend this directive to every Stage 2 agent prompt:
 
-> **Author-side ground-truth (verified at write time — do NOT re-prosecute):**
+> **Author-side ground-truth (verified at write time — do not re-prosecute):**
 >
-> The brief was written through `/brief-author`, which already ran ground-truth verification on each cross-document claim and self-prosecution against this brief. The following claims are settled and MUST NOT be re-prosecuted as hallucinations:
+> The brief was written through `/brief-author`, which already ran ground-truth verification on each cross-document claim. The following claims are settled and must not be re-prosecuted as hallucinations:
 > - `claims_verified`: <count> claims verified against spec.md / CLAUDE.md / project memory / external API client.
-> - `self_prosecution_findings`: <count> findings the author skill already filed and resolved at write time.
 >
 > Two grounds let you file against a settled claim anyway. Both demand evidence you observed **this run**, quoted with `path:line`:
 >
@@ -562,7 +553,7 @@ When the brief-author sidecar is present, prepend this directive to every Stage 
 >
 > For either, set `exclusion_challenge: true` and populate `challenged_entry` (verbatim, from the sidecar) and `challenge_evidence` (`path:line` + verbatim quote). Without that anchoring the finding is malformed and discarded.
 >
-> Do NOT go hunting — a challenge is a byproduct of prosecution you were doing anyway, never a systematic re-audit of the author's log. And do NOT challenge on suspicion: "the author may not have checked carefully" is a banned rationalization, not evidence.
+> Do not go hunting — a challenge is a byproduct of prosecution you were doing anyway, never a systematic re-audit of the author's log. And do not challenge on suspicion: "the author may not have checked carefully" is a banned rationalization, not evidence.
 >
 > The orchestrator re-verifies every challenge itself and logs the outcome either way. A rejected challenge costs you nothing.
 >
@@ -570,7 +561,7 @@ When the brief-author sidecar is present, prepend this directive to every Stage 
 
 When the sidecar is absent, omit the directive.
 
-**Orchestrator handling.** In Stage 3, partition findings on `exclusion_challenge: true` before the carry-forward pass. Discard as `malformed` any challenge missing anchored `challenge_evidence`. Re-verify each remaining challenge with one targeted Read against the cited span: upheld → the finding proceeds normally and the reviewer state records the author's log as wrong on that entry; rejected → retract with note `RETRACTED: exclusion challenge rejected; "<entry>" re-verified at <path:line>`. Log every challenge — upheld, rejected, malformed — into the reviewer state's `exclusion_challenges` array using the schema in `~/.claude/skills/_author-common/self-prosecution-protocol.md` § `sidecar.exclusion_challenges`.
+**Orchestrator handling.** In Stage 3, partition findings on `exclusion_challenge: true` before the carry-forward pass. Discard as `malformed` any challenge missing anchored `challenge_evidence`. Re-verify each remaining challenge with one targeted Read against the cited span: upheld → the finding proceeds normally and the reviewer state records the author's log as wrong on that entry; rejected → retract with note `RETRACTED: exclusion challenge rejected; "<entry>" re-verified at <path:line>`. Log every challenge — upheld, rejected, malformed — into the reviewer state's `exclusion_challenges` array, one entry per challenge: `{ persona, finding_id, challenged_kind: "ground_truth_log" | "introduced_identifiers", challenged_entry, challenge_evidence, disposition: "upheld" | "rejected" | "malformed", adjudication_evidence }`.
 
 This does not loosen the consultation rule: an unsupported re-prosecution is still auto-retracted, exactly as before. It only makes the retraction *visible*. The accumulated upheld/rejected rate is the evidence base for deciding whether mandatory author-sidecar trust is calibrated — a question that must be settled from this log, not from intuition.
 
@@ -604,7 +595,9 @@ Already done at end of Stage 1. Confirm the brief matches the post-fix state.
 
 ### 3b. Filter Stage 2 fix lists against critical-pair policies
 
-This layer runs no section-diff gate, so it emits no round-memory tags and the shared tag filter does not apply here. For each finding from each persona:
+**Settled-section bar and round ceiling (before critical-pair filtering).** Apply `_review-common/round-memory.md` § Settled-section bar to every finding, then § Round ceiling when `round_number >= ROUND_CEILING`. Record each retraction and each ceiling diversion in the verdict's retractions block with the rule that fired.
+
+This layer runs no section-diff gate, so it emits no PR-style round-memory tags and that tag filter does not apply here. The Settled-section bar above does apply. For each finding from each persona:
 
 - Contradicts an active critical-pair policy (P-BRIEF-WHAT-NOT-HOW, P-BRIEF-GOAL-VERIFIABILITY, P-BRIEF-GOAL-OUTCOME-SCOPE, P-BRIEF-NON-GOAL-REALITY, P-BRIEF-PROBLEM-CONCRETENESS, P-BRIEF-OPEN-QUESTION-FORM, P-BRIEF-COHORT-CITATION, P-CLASS-SCOPE, P-FULL-FILE) → retract. Note in verdict.
 - Duplicates a Stage 1 hard finding already mechanically fixed → retract.
@@ -627,11 +620,11 @@ Deduplicate (same finding flagged by multiple → merge, attribute to all). Grou
 
 **Cross-file fix scope (brief layer).** A persona's fix may have substance that binds beyond the brief itself. Detect by scanning the fix prose for cross-file scope markers — literal mentions of `spec.md`, `decisions.md`, `CLAUDE.md`, project-memory paths (any path under `~/.claude/projects/`, `MEMORY.md`, or `memory/`), OR phrases that signal forward-binding scope: `binds for all`, `cross-cutting effect`, `for all future readers`, `negative decision`, `arbitrate`, `bound across briefs`, `bound across features`. When a fix carries any of these markers:
 
-- **Mention of `spec.md`** → DO NOT auto-edit. Spec amendments are a stop-the-world decision. Surface as `OPEN_QUESTION`: "fix would amend spec.md — user arbitrates whether the spec needs updating or the brief should be re-scoped."
+- **Mention of `spec.md`** → do not auto-edit. Spec amendments are a stop-the-world decision. Surface as `OPEN_QUESTION`: "fix would amend spec.md — user arbitrates whether the spec needs updating or the brief should be re-scoped."
 - **Mention of `decisions.md`** → write the dated entry to `features/<feature>/decisions.md` per the template (today's date, current `round_number`, bound decision in one sentence, a `**Status:** bound` line, rationale 1-3 sentences, cross-link from the brief). Append it under the `## Active (bound)` heading. If the new decision *replaces* an existing Active bound entry on the same surface, in the SAME edit flip that older entry to `**Status:** superseded by "<new title>" (<today's date>)` and move it to the `## Archived (superseded / obsolete)` section — a superseded entry left reading `bound` would silently override the new decision (per `~/.claude/skills/_review-common/principles.md` § What counts as a bound entry).
   A fix whose substance is a **boundary call** — which brief owns a unit, where a seam falls — does not belong in the feature log even when the fix prose names `decisions.md`. Escalate it as `OPEN_QUESTION` for `/spec-author` to bind in the spec's log; a boundary bound at the feature scope binds nothing for the sibling brief on the other side of it.
-- **Mention of `CLAUDE.md`** → DO NOT auto-edit. CLAUDE.md is the project's bound-invariant ledger; amendments are user-only. Surface as `OPEN_QUESTION`: "fix would amend CLAUDE.md — user arbitrates."
-- **Mention of project-memory paths** (`~/.claude/projects/<project>/memory/<file>.md`, `MEMORY.md`, or any path under `memory/`) → DO NOT auto-edit. Memory files carry the same bound-invariant authority as CLAUDE.md. Surface as `OPEN_QUESTION`: "fix would amend project memory at `<path>` — user arbitrates."
+- **Mention of `CLAUDE.md`** → do not auto-edit. CLAUDE.md is the project's bound-invariant ledger; amendments are user-only. Surface as `OPEN_QUESTION`: "fix would amend CLAUDE.md — user arbitrates."
+- **Mention of project-memory paths** (`~/.claude/projects/<project>/memory/<file>.md`, `MEMORY.md`, or any path under `memory/`) → do not auto-edit. Memory files carry the same bound-invariant authority as CLAUDE.md. Surface as `OPEN_QUESTION`: "fix would amend project memory at `<path>` — user arbitrates."
 
 Record cross-file edits in `cross_file_edits[]` for the per-round metrics. The upstream-invariant sources (the parent spec, CLAUDE, memory, and the spec-layer decisions logs) all sit above the brief in the authority order; only the **feature's** `decisions.md` is scoped narrowly enough that this skill auto-writes it. The rest require explicit user action — including both spec-layer logs, which bind boundaries *across* briefs and so are never written from inside one of them.
 
@@ -709,8 +702,8 @@ Compute Tier-1 weight (CRITICAL=8, HIGH=4, MEDIUM=2, LOW=1) and Tier-2 weight af
 
 **Round:** {round_number} {| `(round 1 — no prior state)` | `(loaded from cache: {round_number-1} → {round_number})` | `(state file missing; cold start)`}
 **State source:** {`Loaded from ~/.claude/cache/review-state/<feature>__brief.json` | `Round 1 (no prior state)`}
-**Author sidecar:** {`consulted; N claims verified skipped; M self-prosecution findings skipped` | `absent (brief was hand-written)` | `present but SHA differs (treated as hint)`}
-**Authoring mode warning:** {`none` | `sidecar reports authoring_mode: "draft" — /brief-author --draft skipped ground-truth and self-prosecution; reviewer-side feedback runs but the artifact was not verified at write time`}
+**Author sidecar:** {`consulted; N claims verified skipped` | `absent (brief was hand-written)` | `present but SHA differs (treated as hint)`}
+**Authoring mode warning:** {`none` | `sidecar reports authoring_mode: "draft" — /brief-author --draft skipped ground-truth and the scope checks; reviewer-side feedback runs but the artifact was not verified at write time`}
 **Personas:** {names}
 **Stage 0 lint gate:** `/plan-lint --type brief` PASS / N WARN / FAIL
 **Stage 0 shape check:** PASS / N hard findings (sections / forbidden patterns / implementation creep)
@@ -764,18 +757,18 @@ If `NEEDS USER INPUT`: the next step is **targeted edits to clear the listed blo
 ## Hard rules
 
 - **Status-frontmatter check is mandatory and runs first.** A brief with frontmatter `Status: needs-user-input` is mid-cycle authoring state; skill refuses to run against it and points the user back at `/brief-author`. The check is deterministic and runs before Stage 0.
-- **Both halves of Stage 0 are mandatory, in order.** `/plan-lint --type brief` runs first and short-circuits on exit 1; the inline Structural Shape Check runs second. A brief with missing required sections or implementation creep is unprosecutable, and LLM judgment on a structurally-broken brief produces noise.
+- **Both halves of Stage 0 are mandatory, in order.** `/plan-lint --type brief` runs first and short-circuits on exit 1; the inline Structural Shape Check runs second (why: see Stage 0's closing note).
 - **Stage 1 is mandatory.** Stage 2 personas reading the brief without the audit report will re-prosecute spec / memory / decisions facts.
-- **The Decomposition trace is mandatory whenever the parent spec carries `## Decomposition`.** Both directions run: no Goal claims a unit the Coverage table gives a sibling brief or a named seam, and every outcome owed in this brief's stub has a Goal delivering it. It is the one check that catches a brief quietly annexing its neighbour's scope, because annexation passes every other stage — the Goal anchors in a real spec section, and the annexed brief still anchors its own. A spec with no decomposition records `N/A` and the trace is skipped; that skip is the legacy path, not a shortcut.
+- **The Decomposition trace is mandatory whenever the parent spec carries `## Decomposition`.** Both directions run (§1a): no Goal claims a unit the Coverage table gives a sibling brief or a named seam, and every outcome owed in this brief's stub has a Goal delivering it — the one check that catches a brief quietly annexing its neighbour's scope (§1a explains why). A spec with no decomposition records `N/A` and the trace is skipped; that skip is the legacy path, not a shortcut.
 - **Both spec-layer decisions logs are consulted alongside the feature's own**, nearest first (`specs/<slug>/decisions.md`, then `specs/decisions.md`), at Stage 1c and again at 3e Priority 1. Active bound entries there settle which briefs exist and where boundaries sit — a force gated on the parent spec carrying `## Decomposition`. A finding that would move a bound boundary is retracted, and its substance escalates as `OPEN_QUESTION` for `/spec-author`. This skill never writes either log.
-- **Round Memory Pass is mandatory.** Skipping it disables carry-forward consultation. State file lives at `~/.claude/cache/review-state/<feature>__brief.json` (NOT in the project repo).
+- **Round Memory Pass is mandatory.** Skipping it disables carry-forward consultation. State file lives at `~/.claude/cache/review-state/<feature>__brief.json` (not in the project repo).
 - **Author sidecar consultation is mandatory when the sidecar exists.** The brief-author already verified claims and self-prosecuted; re-prosecuting author-verified claims without a concrete upstream-change citation is a forbidden finding. The sidecar at `~/.claude/cache/author-state/<feature>__brief.json` is the brief-layer's analog of Stage 1's pre-resolved findings.
 - **Orchestrator verifies its own edits.** Post-fix premise verification runs after Stage 3d, before classification.
 - **Carry-forward consultation is mandatory and decisions-log-first.** Before emitting any blocker, consult `features/<feature>/decisions.md` (durable arbitration) FIRST, then `recently_resolved_blockers` (ephemeral cache). Findings contradicting a bound `decisions.md` entry are dropped (not OPEN_QUESTION).
-- **Cross-file fix scope is mandatory when triggered.** A persona's fix mentioning `decisions.md` (or carrying forward-binding markers) MUST receive a corresponding decisions.md edit in the same Stage 3d application. Mentions of `spec.md` or `CLAUDE.md` escalate as `OPEN_QUESTION` — the brief skill never auto-edits the project's bound-invariant ledger.
-- **Class Sweep is mandatory** whenever a surviving Stage 2 finding declares `class_notion: recurring_category`. One sweep agent per distinct such category walks the brief's peer-set (every Goal / Non-goal / User-facing change / section) for siblings and promotes them to same-round findings at Stage 3b.5 — after 3b retraction, before 3c and 3d — so siblings and seeds pass through the same critical-pair filter and the same disagreement detection. NO repo grep — the brief document is the entire peer-set. Per `~/.claude/skills/_review-common/class-sweep.md`. Closes a defect class in the round it was found instead of leaking one sibling per round. Skipped only when zero sweep-eligible categories exist.
+- **Cross-file fix scope is mandatory when triggered.** A persona's fix mentioning `decisions.md` (or carrying forward-binding markers) must receive a corresponding decisions.md edit in the same Stage 3d application. Mentions of `spec.md` or `CLAUDE.md` escalate as `OPEN_QUESTION` — the brief skill never auto-edits the project's bound-invariant ledger.
+- **Class Sweep is mandatory** whenever a surviving Stage 2 finding declares `class_notion: recurring_category`. Runs at Stage 3b.5 (see Class Sweep above) — after 3b retraction, before 3c and 3d. Skipped only when zero sweep-eligible categories exist.
 - **Same-round focused re-prosecution is mandatory** when ANY of: Stage 3d brief fixes > 0, cross-file edits > 0, or Post-fix premise verification falsified-claim count > 0. Bounded: exactly one re-pass; never an inner loop. Skipped only when ALL three are zero.
-- **The Remediation-completeness pass is mandatory on every `round_number > 1`** (Round Memory Pass), and covers what the two verification stages above structurally cannot: both scope to the orchestrator's *own* edits, while the majority of text entering a round is remediation the **user** wrote between rounds to clear the last verdict's blockers. Every prior blocker gets all three questions — closed, swept into every coupled site, arbitration recorded in `decisions.md` — with no sampling. This layer's swept question is the sharpest in the suite, because a brief's coupled sites are **downstream artifacts rather than sibling paragraphs**: an amendment that lands in the brief alone leaves every engineering plan tracing to it delivering the superseded contract, and both artifacts review clean in isolation. Check every plan root the feature resolves to, not just one. Skipping the pass makes a `NEEDS USER INPUT` → re-invoke cycle non-convergent by construction.
+- **The Remediation-completeness pass is mandatory on every `round_number > 1`** (see Round Memory Pass § Remediation-completeness pass above for the full mechanism and why). Every prior blocker gets all three questions — closed, swept into every coupled site (check every plan root the feature resolves to, not just one), arbitration recorded in `decisions.md` — with no sampling. Skipping the pass makes a `NEEDS USER INPUT` → re-invoke cycle non-convergent by construction.
 - **Stage 2 agents return fix lists; never edit files.** All edits applied by orchestrator in Stage 3.
 - **Stage 3 applies critical-pair policies before applying fixes.** Findings contradicting a policy are retracted.
 - **Never** mark APPROVED while any blocker class is non-empty.
@@ -790,13 +783,12 @@ If `NEEDS USER INPUT`: the next step is **targeted edits to clear the listed blo
 - [ ] Status-frontmatter check ran first; not bypassed.
 - [ ] Stage 0 ran both halves in order: `/plan-lint --type brief` (exit code recorded), then the Structural Shape Check — required sections verified, banned patterns absent.
 - [ ] Round Memory Pass ran; reviewer state loaded; author sidecar consulted (or marked absent).
-- [ ] **Remediation-completeness ran on every prior blocker** (`round_number > 1`): `remediation_completeness` holds one entry per entry in the prior round's `prior_blockers`, each with a non-empty `coupled_sites_checked` and an explicit `decisions_entry`. Every downstream plan root the feature resolves to was checked, not just one — an amendment swept into the brief alone leaves every engineering plan delivering the superseded contract, and both artifacts review clean in isolation. Any `REMEDIATION_INCOMPLETE` / `DECISIONS_PROVENANCE_GAP` filed appears in the verdict and was not dropped by carry-forward.
+- [ ] **Remediation-completeness ran on every prior blocker** (`round_number > 1`): `remediation_completeness` holds one entry per entry in the prior round's `prior_blockers`, each with a non-empty `coupled_sites_checked` (every downstream plan root checked, not just one) and an explicit `decisions_entry`. Any `REMEDIATION_INCOMPLETE` / `DECISIONS_PROVENANCE_GAP` filed appears in the verdict and was not dropped by carry-forward.
 - [ ] Stage 1 ran in full: spec trace, decomposition trace (or `N/A` recorded because the parent spec carries no `## Decomposition`), project memory consistency across every decisions log (feature, parent spec, shared), brief style supplements.
 - [ ] Decomposition trace ran both directions — every Goal's claimed units checked against the Coverage table, every outcome owed in this brief's stub checked for a delivering Goal. A trace reporting only the forward direction did not run; re-run it. Every annexation finding appears as an `OPEN_QUESTION` and was not auto-applied in either direction.
 - [ ] Stage 2 spawned all M persona agents in parallel.
 - [ ] Stage 3 applied critical-pair retractions before applying fixes.
-- [ ] Class Sweep ran for every distinct recurring category among surviving Stage 2 findings — `class_sweep.sweep_agents_spawned` equals the count of distinct sweep-eligible categories, every agent recorded a `peer_set_size` + non-empty `swept_clean`, every surviving sibling appears in the fix set or a blocker (or `class_sweep.ran=false` recorded because zero sweep-eligible categories existed).
-- [ ] Every sweep agent performed the **peer-set challenge** (`class-sweep.md` § The sweep, Method step 1) — each category records a non-empty `bare_invariant`, both `peer_set_handed` and `peer_set_walked`, and an explicit `peer_set_widened` flag with a justification when true. A `bare_invariant` that merely restates the seed's wording, or a `peer_set_walked` copied from `peer_set_handed` with no evidence the supertype question was asked, means step 1 did not run — re-run that agent. A faithfully-walked *narrow* peer-set reports clean while leaving the class open, and that failure is invisible in the instance counts, so it has to be checked on these fields directly.
+- [ ] Class Sweep ran for every distinct recurring category, including the peer-set challenge on every sweep agent — per `~/.claude/skills/_review-common/class-sweep.md` § Compliance self-check line.
 - [ ] Post-fix premise verification ran on orchestrator-rewritten prose.
 - [ ] Same-round re-prosecution ran (or skip conditions met and recorded).
 - [ ] Carry-forward consultation: Priority 1 (decisions.md) ran first, Priority 2 (state-file) ran second; both metrics recorded.
@@ -826,12 +818,12 @@ If `NEEDS USER INPUT`: the next step is **targeted edits to clear the listed blo
 ## Relationship to sister skills
 
 - **`/spec-author` and `/spec-review`** own the parent spec, its `## Decomposition`, and its decisions log — the slice this brief was cut from and the Coverage table the Decomposition trace prosecutes against. A boundary this review cannot honor goes back to that pair as an `OPEN_QUESTION`; this skill never re-cuts one, and never edits the spec or its log.
-- **`/brief-author`** writes the brief and the author sidecar this skill consults. Its write-time no-annexation check is the prevention side of the Decomposition trace here; this skill re-runs the check independently, because the author's is skipped in `--draft` mode and neither check sees a hand-edit made after the other ran. The author runs ground-truth verification and self-prosecution at write time; this skill (the reviewer) consults the sidecar to skip re-prosecuting author-arbitrated claims and prosecutes only what the author missed or what the user introduced via manual edits since.
+- **`/brief-author`** writes the brief and the author sidecar this skill consults (see Author sidecar consultation above). Its write-time no-annexation check is the prevention side of the Decomposition trace here; this skill re-runs the check independently, because the author's is skipped in `--draft` mode and neither check sees a hand-edit made after the other ran.
 - **`/engineering-plan-review-v2`** prosecutes the brief at the engineering-plan layer (premise interrogation §brief-environment sub-pass). Findings raised there belong upstream — feeding back into the next `/brief-author` invocation's State-load stage via warm-mode carry-forward, OR triggering a `/brief-review-v2` re-invocation for an external audit.
 - **`/plan-review-v2`** indirectly consumes the brief (via the engineering plan). Brief edits cascade through the engineering-plan-review's BRIEF_AMENDMENT_NEEDED class.
 
 **No Imagined-Implementer phase.** `/engineering-plan-review-v2` runs an Imagined-Implementer dry-run between Persona Prosecution and Orchestrator Decision because the engineering plan has *multiple* downstream artifacts (the chunk plans) and the dry-run surfaces undecided cross-chunk decisions before any chunk is written. The brief layer's downstream is normally a *single* artifact (`engineering-plan.md`) authored by a single skill (`/engineering-plan-author`); the imagined-downstream-author lens folds into Stage 2's `{skill_specific_extensions}` prompt instead of running as a separate phase.
 
-**Exception — tracked features.** A feature whose delivery splits across tracks has one engineering plan per track under `features/<feature>/plans/<track>/` (see `~/.claude/skills/_plan-common/layout.md`), so the brief's downstream *does* fan out. The consequence the fan-out creates is Goal-clause ownership: when two plans both trace to one Goal, a clause of that Goal can fall between them and be delivered by neither. Until this skill grows a proper Imagined-Implementer phase, Stage 2's `{skill_specific_extensions}` prompt for a tracked feature MUST additionally ask: *for each Goal traced by more than one plan, is every clause claimed by exactly one plan?* An unclaimed clause is `BRIEF_GOAL_UNDELIVERED`; a clause claimed by two is an `OPEN_QUESTION` on ownership.
+**Exception — tracked features.** A feature whose delivery splits across tracks has one engineering plan per track under `features/<feature>/plans/<track>/` (see `~/.claude/skills/_plan-common/layout.md`), so the brief's downstream *does* fan out. The consequence the fan-out creates is Goal-clause ownership: when two plans both trace to one Goal, a clause of that Goal can fall between them and be delivered by neither. Until this skill grows a proper Imagined-Implementer phase, Stage 2's `{skill_specific_extensions}` prompt for a tracked feature must additionally ask: *for each Goal traced by more than one plan, is every clause claimed by exactly one plan?* An unclaimed clause is `BRIEF_GOAL_UNDELIVERED`; a clause claimed by two is an `OPEN_QUESTION` on ownership.
 
 The brief is the highest-leverage artifact; this skill exists to give it the same adversarial review surface the engineering plan and chunk plans already enjoy.

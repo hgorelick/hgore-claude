@@ -94,7 +94,7 @@ The two read together cleanly. The upstream document states which unit owns a su
 
 ## The imagined-downstream-author dry run
 
-Runs inside **Self-prosecution**, after the personas return. It is the decomposition layers' Imagined-Implementer, and it is what separates a decomposition that is merely shape-correct from one a downstream author can start from.
+Runs in the author skill's emission stage, after Ground-truth audit. It is the decomposition layers' Imagined-Implementer, and it is what separates a decomposition that is merely shape-correct from one a downstream author can start from.
 
 1. **Pick the first downstream unit with no unmet dependency** — `Depends on` empty, or every dependency already bound. Where several qualify, take the one the state sidecar marks next, otherwise the first in document order.
 2. **Attempt to author it as a thought experiment, without writing it**, from its decomposition entry plus its state-sidecar entry and nothing else. Follow what the downstream author would do: read the stub's outcomes owed, its inherited exclusions, its claimed units, and the Active `Status: bound` entries in the layer's decisions log.
@@ -118,7 +118,7 @@ Seam calls are the director's. They are presented in `/plan-alignment`'s shape, 
 - **Two or three named directions**, named for what they do (`pair-table-first`), never lettered or numbered — a named direction is referable in the log months later, a letter is not.
 - **One short clause each**, and each direction states its **split-line predicate**. A direction whose predicate cannot be written is not a direction.
 - **The pick, one sentence, leading with what the call commits to.** Not which is more flexible — what becomes expensive to reverse.
-- **Cluster calls that share one answer** into a single `AskUserQuestion`. Never pad to three with strawmen; a single named direction with its reason stated is a valid shape.
+- **Cluster calls that share one answer** into a single plain-text question at the end of the response — never the `AskUserQuestion` popup, which covers the directions the director has to read. Never pad to three with strawmen; a single named direction with its reason stated is a valid shape.
 
 **The director decides** whether a downstream unit exists at all, its name, where a split line falls when two placements are both defensible, and the authoring order when the graph allows more than one next. **The skills decide** coverage bookkeeping, parked-item filing, pointer maintenance, and ordering the graph already forces.
 

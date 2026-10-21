@@ -143,7 +143,7 @@ Load each from `personas/{name}.md`. Reviewed by every listed persona in paralle
 
 ```
 Status-frontmatter check         (deterministic, hard short-circuit, runs first)
-   ↓ Status: needs-user-input → REFUSE, point user back at /spec-author; stop
+   ↓ Status: needs-user-input → refuse, point user back at /spec-author; stop
 Stage 0: Structural Shape Check  (deterministic, hard short-circuit)
    ↓ runs /plan-lint as its deterministic floor; FAIL → emit STRUCTURAL_LINT_FAILED, stop
    ↓ then verifies required sections including ## Decomposition and its four subsections
@@ -174,13 +174,13 @@ There is no inner loop. If blockers remain, the user resolves them and re-invoke
 
 ---
 
-## Status-frontmatter check (MANDATORY, HARD SHORT-CIRCUIT, RUNS FIRST)
+## Status-frontmatter check (short-circuits, runs first)
 
 `Read` the spec's YAML frontmatter / leading HTML-comment block. Extract the `Status:` value.
 
 `Status:` is a binary mid-cycle signal: `needs-user-input` (mid-cycle) or absent (ready).
 
-- **`Status: needs-user-input`** → stop. Do NOT spawn Stage 0 or anything after. Emit:
+- **`Status: needs-user-input`** → stop. Do not spawn Stage 0 or anything after. Emit:
 
   ```
   SPEC: <spec-path>
@@ -199,7 +199,7 @@ There is no inner loop. If blockers remain, the user resolves them and re-invoke
 
 Deterministic; runs before any LLM judgment.
 
-## Stage 0 — Structural Shape Check (MANDATORY, HARD SHORT-CIRCUIT)
+## Stage 0 — Structural Shape Check (short-circuits)
 
 ### Deterministic floor — `/plan-lint`
 
@@ -284,7 +284,7 @@ The spec drifted into engineering territory. Same fenced-block convention:
 (SELECT|INSERT|UPDATE|DELETE|CREATE TABLE)\s+\w+
 ```
 
-The path-citation regex is applied to spec prose with backtick-fenced spans excluded (a `` `path` `` inside a sentence is fine; an unfenced `path:42` is HARD). Prose mentions of "the `externalId` field" do not fire the schema-column regex (it requires the literal noun `column`/`field`/`enum` to precede the quoted identifier). **Carve-out:** a precise product *rule* expressed with a formula or threshold is NOT implementation creep (P-SPEC-WHAT-NOT-HOW carve-out) — these regexes target code anchors, not product math.
+The path-citation regex is applied to spec prose with backtick-fenced spans excluded (a `` `path` `` inside a sentence is fine; an unfenced `path:42` is HARD). Prose mentions of "the `externalId` field" do not fire the schema-column regex (it requires the literal noun `column`/`field`/`enum` to precede the quoted identifier). **Carve-out:** a precise product *rule* expressed with a formula or threshold is not implementation creep (P-SPEC-WHAT-NOT-HOW carve-out) — these regexes target code anchors, not product math.
 
 ### Behavior
 
@@ -301,7 +301,7 @@ Why short-circuit: a persona reviewing a spec with a missing Invariants section 
 Same purpose as the sister skills, same mechanism — `~/.claude/skills/_review-common/round-memory.md`. Read it. The spec layer adds:
 
 - **Slug** — `<project>__<spec-slug>__spec` where `vision.md` exists at the repository root, `<project>__spec` where it does not, per `_spec-common/spec-format.md` § Sidecar keying. `<project>` is the repo-root basename; `<spec-slug>` is the `specs/<slug>/` directory name of the spec under review. The gate is file presence, never a question, and it is the same gate `/spec-author` used to write its side.
-- **Extra field** — `author_sidecar_consulted: { sidecar_path, sidecar_present, claims_verified_skipped, self_prosecution_findings_skipped, decomposition_gate_present }`, written every round per the consultation below.
+- **Extra field** — `author_sidecar_consulted: { sidecar_path, sidecar_present, claims_verified_skipped, decomposition_gate_present }`, written every round per the consultation below.
 - **Extra metric** — `per_round_metrics.round_<N>.cross_file_escalations`, since this layer escalates cross-file findings rather than applying them.
 - **Extra metric** — `per_round_metrics.round_<N>.decomposition` ← the recomputed `units_total` / `units_claimed` / `units_excluded` / `brief_count` / `dag_depth`, so drift against the author's numbers is visible across rounds rather than only within one.
 - **Blocker classes seen here** — `SPEC_SHAPE_FAILED` and the decomposition classes listed under § Active blocker classes, plus the universal `STABLE_DISAGREEMENT` / `OPEN_QUESTION` / `FIX_INTRODUCED_PREMISE_INVERSION`.
@@ -310,15 +310,15 @@ The spec layer's additional carry-forward source is the spec-author's sidecar. T
 
 ### Author sidecar consultation
 
-Read `~/.claude/cache/author-state/<slug-key>.json` if it exists, resolving `<slug-key>` by the same vision gate. Extract `claims_verified` count + `ground_truth_log` entries with outcome `verified` / `verified_softened` / `corrected` (Stage 2 MUST NOT re-prosecute these as hallucinations), `self_prosecution_findings` (MUST NOT re-file), `authoring_residual` (informational only, not blockers), and `decomposition_gate` (the author's coverage counts, adversary verdicts, and dry-run gaps — Stage 1's decomposition checks recompute against these). If the sidecar is absent (the spec was hand-written), record `sidecar_present: false`; Stage 2 has full prosecution latitude and Stage 1 recomputes from scratch without filing `AUTHOR_GATE_DRIFT`. If the sidecar's `last_spec_sha256` differs from the current spec's SHA, the user edited the spec manually — treat `claims_verified` as a hint, not a binding skip-list.
+Read `~/.claude/cache/author-state/<slug-key>.json` if it exists, resolving `<slug-key>` by the same vision gate. Extract `claims_verified` count + `ground_truth_log` entries with outcome `verified` / `verified_softened` / `corrected` (Stage 2 must not re-prosecute these as hallucinations), `authoring_residual` (informational only, not blockers), and `decomposition_gate` (the author's coverage counts, adversary verdicts, and dry-run gaps — Stage 1's decomposition checks recompute against these). If the sidecar is absent (the spec was hand-written), record `sidecar_present: false`; Stage 2 has full prosecution latitude and Stage 1 recomputes from scratch without filing `AUTHOR_GATE_DRIFT`. If the sidecar's `last_spec_sha256` differs from the current spec's SHA, the user edited the spec manually — treat `claims_verified` as a hint, not a binding skip-list.
 
 **Legacy key under a newly-arrived `vision.md`.** State written before the project grew a `vision.md` sits under the unslugged key. Read it as carry-forward for the spec it describes, write forward under the slugged key, and say so in the verdict. Never merge two specs' round histories into one file.
 
 ### Non-convergence tripwire
 
-Deterministic, runs here, and reads `open_blocker_history` — which the shared file appends every round without exception. Fires `FEATURE_NONCONVERGENCE` (HIGH) when `round_number >= 5` AND (the open-blocker count is not strictly decreasing over the last 3 rounds OR `open_question_count >= 8`; cold-history fallback: `prior_blockers` length ≥ 8).
+Deterministic, runs here, and reads `open_blocker_history` — which the shared file appends every round without exception. Fires `FEATURE_NONCONVERGENCE` (HIGH) per its threshold formula and carry-forward/re-arm rule in `_review-common/blocker-classes.md`.
 
-At this layer the round counter climbing while blockers hold flat is the empirical signature of an **oversized spec** — one carrying surface that belongs to a boundary it has not admitted. The finding names the rounds and counts, and pairs with whatever `DECOMPOSITION_SURFACE_EXCESS` found: the resolution is the director's, either a split or an explicit size acceptance in a bound decisions entry. Exempt from ordinary carry-forward; a size-acceptance entry re-arms the trigger at acceptance-round + 5 rather than silencing it.
+At this layer the round counter climbing while blockers hold flat is the empirical signature of an **oversized spec** — one carrying surface that belongs to a boundary it has not admitted. The finding names the rounds and counts, and pairs with whatever `DECOMPOSITION_SURFACE_EXCESS` found: the resolution is the director's, either a split or an explicit size acceptance in a bound decisions entry.
 
 ### Persist on exit
 
@@ -328,9 +328,9 @@ When Stage 3 fixes changed the decomposition or any span the author sidecar's `d
 
 ---
 
-## Stage 1 — Ground truth pass (MANDATORY, MOSTLY MECHANICAL)
+## Stage 1 — Ground truth pass (mostly mechanical)
 
-Produces an `audit_report`. Stage 2 personas MUST NOT re-prosecute facts verified here.
+Produces an `audit_report`. Stage 2 personas must not re-prosecute facts verified here.
 
 **There is NO repo grep for path:line** (Stage 0 enforced no implementation creep). **The upstream trace exists only under `vision.md`** — where it is absent, nothing sits above the spec and the Vision trace and Map conformance sub-passes do not run. Stage 1's targets are the spec's own internal coherence, its decomposition, the invariant ledger, design docs, external-API wrappers, data state, and the spec map where one exists.
 
@@ -377,7 +377,7 @@ If no project design docs exist, record `design_docs_present: false` and skip. O
 
 Run against `## Decomposition`, per `~/.claude/skills/_decompose-common/decomposition-principles.md`. Each is named so it can be cited in a verdict and recomputed the same way twice.
 
-**`decomposition-coverage`.** Enumerate the spec's units **from the spec, never from the Coverage table** — every invariant under §Invariants & business rules, every §Feature areas entry, every §Non-goals entry, and every Domain-model or Glossary term owing authored content. Enumerating from the table is what makes an omission invisible. Then:
+**`decomposition-coverage`.** Enumerate the spec's units **from the spec, never from the Coverage table**, per `_decompose-common/decomposition-principles.md` § The coverage map (Spec-layer column) — enumerating from the table is what makes an omission invisible. Then:
 
 - A unit with no row, or a row whose disposition is neither a slug in the Briefs table nor an exclusion → `DECOMPOSITION_COVERAGE_GAP` (HARD). The rule that admits no third state is claimed-versus-excluded; "to be assigned" is a gap wearing a disposition's clothes. `excluded by <named seam>` is the ordinary rendering of exclusion, and the two named forms below are the same disposition written in their own columns' terms.
 - A claimed invariant whose Proof cell is empty → `DECOMPOSITION_COVERAGE_GAP` (HARD). `Director review — <reason>` is exclusion in the Proof column and counts only where no authored artifact could carry the check; a Proof cell pointing at a brief absent from the Briefs table does not count at all. An invariant whose falsifier ranges over more than one brief is claimed by the conformance brief in the Brief column, and a Proof cell naming that same brief is correct rather than a pooled sink.
@@ -388,13 +388,13 @@ Run against `## Decomposition`, per `~/.claude/skills/_decompose-common/decompos
 
 **`decomposition-status-leak`.** Read the section for churn the Stage-0 token regex missed: lifecycle framing in prose ("until the terrain spec lands", "for now"), counts of what exists yet, folder-existence pointers, dates, and park/loan phrasing. Each occurrence → `DECOMPOSITION_STATUS_LEAK` (HARD), with the fix naming `features/README.md` as the destination. A unit another domain owns is excluded by a named seam; that is a permanent fact about the boundary and is never a leak.
 
-**`seam-split-line`.** For every seam: it carries a predicate, and the predicate decides the units the Coverage table assigns by it. Hand the predicate each such unit and check it returns a side with no further argument. Fails → `SEAM_PREDICATE_MISSING` (HARD), naming which of the three failure shapes applies: examples instead of a test, a predicate a neighboring seam also satisfies, or a seam needing two predicates (which is two seams, and splitting it is the fix).
+**`seam-split-line`.** For every seam, hand its predicate each unit the Coverage table assigns by it, applying the applicability bar in `_decompose-common/decomposition-principles.md` § Split-line predicates. Fails → `SEAM_PREDICATE_MISSING` (HARD), naming which of that section's three failure shapes applies.
 
 Then check each seam against the Active `Status: bound` entry that fixed it. A predicate that has drifted from its entry is the re-derivation failure `FIX_INTRODUCED_PREMISE_INVERSION` names — the same class `/spec-author` files when its own re-derive moves a bound boundary — and it is filed against the seam, not softened into a coverage finding.
 
-**Structural oversize.** Also compute the structural signal that says the spec itself is too big, which files `DECOMPOSITION_SURFACE_EXCESS`: the spec carries material **on loan for more than one unwritten spec** — read from `specs/README.md` or `features/README.md`'s deferred-surface list, not from the spec, which may not say so. A spec needing two predicates against one neighbor is not this class; it is a seam that is two seams, and `seam-split-line` files it as `SEAM_PREDICATE_MISSING`.
+**`claimed-unit-ownership`.** For every unit the Coverage table **claims** — a brief slug in the Brief column, the conformance sink included — hand the unit to every seam's predicate, the way `seam-split-line` hands it the excluded ones. The test reads the unit's *subject*: what the rule is a property of and where its falsifier would be observed, never which spec's nouns appear in it — a rule about this side's things is routinely phrased against the neighbor's. A predicate returning the neighbor's side → `DECOMPOSITION_COVERAGE_GAP` (HARD), shape *misclaimed unit*, naming the seam and the side it returned. A unit carrying both sides — a constraint on this spec's own surface written as a promise about the neighbor's structure — is split rather than moved: this spec keeps the half its own surface can be held to, the neighbor's half is excluded by the seam and hoisted to `specs/README.md`; where an Active bound entry claims the unit, the split is a director call. `seam-split-line` cannot see this defect: it tests only units already excluded by a seam, so a claimed unit is never handed to a predicate at all — and the conformance sink accepts any invariant with no natural owner, so a misclaimed unit reads as covered.
 
-Alongside it, recompute the author's numeric estimator (`brief_count >= 9`, `dag_depth >= 4`, `open_seam_decisions >= 4`); a breach files the same class. `dag_depth` is the longest dependency path through the Briefs table counted in edges, with the conformance sink excluded — the format mandates the sink and its depends-on-every-brief edges, so counting it would tax every spec one level for its required shape. `open_seam_decisions` is the count of seam questions surfaced at Seam alignment and not bound in either decisions log. Every form is a **director decision** — never split a spec here, and never narrow the decomposition to clear it. The finding names the breached condition and the two paths: split, or accept the size in a bound decisions entry naming what was accepted; an Active size-acceptance entry covers recomputed values at or below the ones it names, and Priority-1 carry-forward drops the finding against it.
+**Structural oversize.** Compute the signal that files `DECOMPOSITION_SURFACE_EXCESS` per `_review-common/blocker-classes.md`'s entry: the structural condition (material **on loan for more than one unwritten spec** — read from `specs/README.md` or `features/README.md`'s deferred-surface list, not from the spec, which may not say so) and the numeric estimator (`brief_count >= 9`, `dag_depth >= 4`, `open_seam_decisions >= 4`; `open_seam_decisions` is the count of seam questions surfaced at Seam alignment and not bound in either decisions log). A spec needing two predicates against one neighbor is not this class; it is a seam that is two seams, and `seam-split-line` files it as `SEAM_PREDICATE_MISSING`. Director decision — never split a spec here, and never narrow the decomposition to clear it. An Active size-acceptance entry covers recomputed values at or below the ones it names, and Priority-1 carry-forward drops the finding against it.
 
 **Hoist check.** For each entry the state sidecar says was hoisted into this spec at its authoring pass, verify the substance is present. Absent → `HOIST_INCOMPLETE`, severity inherited from the parked item.
 
@@ -414,7 +414,7 @@ Output a `Vision Trace` block: entry consulted, surfaces assigned, surfaces defi
 
 The other layers run an off-model Brief-conformance Prosecutor at both author and review time; this is the spec layer's. The Vision trace above is the mechanical set comparison — this is the judgment call the set comparison cannot make: whether each split-line predicate in the entry is **honored** by the rules the spec actually writes, on concrete rules rather than in the abstract.
 
-Spawn one agent with the prosecutor prompt in `~/.claude/skills/_review-common/brief-conformance-prosecutor.md`, substituting `vision.md` plus the map entry for the upstream artifact and the spec under review for the artifact under judgment. **The model pin is that file's § Model pin, applied verbatim** — an explicit off-model `model` override, default `sonnet`, `opus` when the session is already Sonnet, never inherited, and recorded as `conformance_gate_model` in the review state. The whole point is that the judge does not share the drafter's priors; a verdict with no recorded pin is treated as un-pinned and its independence claim does not hold.
+Spawn one agent with the prosecutor prompt in `~/.claude/skills/_review-common/brief-conformance-prosecutor.md`, substituting `vision.md` plus the map entry for the upstream artifact and the spec under review for the artifact under judgment. **The model pin is that file's § Model pin, applied verbatim** (see also `_review-common/principles.md` § Station model policy), recorded as `conformance_gate_model` in the review state. The judge must not share the drafter's priors; a verdict with no recorded pin is treated as un-pinned and its independence claim does not hold.
 
 Findings file `MAP_CONFORMANCE_GAP`. This is the backstop that keeps split lines honest — vision's map is re-tested against a real rule every time a spec is authored against it.
 
@@ -457,6 +457,7 @@ Use `~/.claude/skills/_review-common/agent-prompt.md`. Substitute:
 - `{audit_report_bullets}` — Stage 1 audit (compact bullets)
 - `{pre_resolved_hard_findings}` — Stage 1 HARDs
 - `{active_critical_pair_subset}` — `P-CLASS-SCOPE, P-FULL-FILE, P-SPEC-WHAT-NOT-HOW, P-SPEC-INVARIANT-VERIFIABILITY, P-SPEC-INTERNAL-CONSISTENCY, P-SPEC-INVARIANT-CONFORMANCE, P-SPEC-DOMAIN-DEFINITION, P-SPEC-DOMAIN-SCOPE, P-SPEC-NON-GOAL-REALITY, P-SPEC-DECOMPOSITION-TRUTH, P-SPEC-SEAM-PREDICATE, P-SPEC-MAP-AUTHORITY`
+- `{settled_sections}` / `{last_clean_round}` — per `_review-common/round-memory.md` § Settled-section bar: the H2 sections whose hash matches `clean_section_hashes`, and `last_clean_round`; `none` / `n/a` before the first clean verdict
 - `{target_locator}` — the spec path
 - `{how_to_get_it}` — `Read <spec_path>`; agents Read source-of-truth files (CLAUDE.md, project memory, `vision.md`, the spec's decisions log, design docs, external-API wrappers, persona files) on demand. Never `handoffs/`.
 - `{pr_description_or_brief_mapping}` — the spec's map entry in `vision.md` where one exists, verbatim; `N/A (no vision.md — the spec is the root artifact)` otherwise
@@ -464,15 +465,17 @@ Use `~/.claude/skills/_review-common/agent-prompt.md`. Substitute:
 - `{skill_specific_preamble}` — none (Stage 1's internal-consistency + ledger-conformance blocks are the ground-truth substitute)
 - `{skill_specific_resets_block}` — none (RESETs are an engineering-plan-only mechanism)
 
-The spec is typically larger than a brief; pass it inline if compact, else instruct agents to `Read` it in full. The orchestrator does NOT inline source-of-truth file contents — agents Read on demand.
+The spec is typically larger than a brief; pass it inline if compact, else instruct agents to `Read` it in full. The orchestrator does not inline source-of-truth file contents — agents Read on demand.
 
 ### Author-sidecar consultation in agent prompts
 
-When the spec-author sidecar is present, prepend the standard directive (mirroring `/brief-review-v2`): list `claims_verified` and `self_prosecution_findings` counts; instruct that author-verified claims MUST NOT be re-prosecuted as hallucinations without citing a *specific change* in `CLAUDE.md` / project memory / a design doc since `last_spec_sha256`. When absent, omit.
+When the spec-author sidecar is present, prepend the standard directive (mirroring `/brief-review-v2`): list the `claims_verified` count; instruct that author-verified claims must not be re-prosecuted as hallucinations without citing a *specific change* in `CLAUDE.md` / project memory / a design doc since `last_spec_sha256`. When absent, omit.
 
 ---
 
 ## Stage 3 — Orchestrator decision
+
+**Settled-section bar and round ceiling (before critical-pair filtering).** Apply `_review-common/round-memory.md` § Settled-section bar to every finding, then § Round ceiling when `round_number >= ROUND_CEILING`. Record each retraction and each ceiling diversion in the verdict's retractions block with the rule that fired.
 
 Runs in the main thread.
 
@@ -480,14 +483,14 @@ Runs in the main thread.
 
 Confirm Stage 1 mechanical fixes are in place. Filter Stage 2 fix lists against the active critical-pair policies (retract contradicting findings; note in verdict). Retract duplicates of Stage-1 hard findings and author-sidecar-verified claims lacking a concrete upstream-change citation. Detect cross-persona disagreement on the same span → `STABLE_DISAGREEMENT` (do not auto-apply). Consolidate non-conflicting fixes, group by section, apply in a single editing pass ordered by severity.
 
-**Cross-file fix scope (spec layer).** The spec author owns ONLY the spec under review. A persona fix whose substance binds beyond it is never auto-applied to the other file:
+**Cross-file fix scope (spec layer).** The spec author owns only the spec under review. A persona fix whose substance binds beyond it is never auto-applied to the other file:
 
-- **Mention of `CLAUDE.md`** → DO NOT auto-edit. Surface as `OPEN_QUESTION`: "fix would amend CLAUDE.md — user arbitrates whether the ledger changes or the spec is re-scoped."
-- **Mention of project-memory paths** (`~/.claude/projects/<project>/memory/<file>.md`, `MEMORY.md`, any path under `memory/`) → DO NOT auto-edit. Surface as `OPEN_QUESTION`.
-- **Mention of a project design doc** (`docs/*`, `context/*`) → DO NOT auto-edit. Surface as `OPEN_QUESTION`: "fix would amend `<doc>` — user arbitrates which is canonical."
-- **Mention of `vision.md` or its spec map** → DO NOT auto-edit. Surface as `VISION_AMENDMENT_NEEDED`: the boundary is a director call, and a spec that quietly rewrites the map it is judged against defeats the trace.
-- **Mention of a neighboring `specs/<slug>/spec.md`** → DO NOT auto-edit. Surface as `MAP_CONFORMANCE_GAP` naming both sides; moving surface between two specs is one edit to two files and belongs in the neighbor's own authoring run.
-- **Mention of `features/README.md` or `specs/README.md`** → DO NOT auto-edit, and never resolve a status leak by writing the leaked content into the sidecar yourself. Surface as `OPEN_QUESTION` naming the destination.
+- **Mention of `CLAUDE.md`** → do not auto-edit. Surface as `OPEN_QUESTION`: "fix would amend CLAUDE.md — user arbitrates whether the ledger changes or the spec is re-scoped."
+- **Mention of project-memory paths** (`~/.claude/projects/<project>/memory/<file>.md`, `MEMORY.md`, any path under `memory/`) → do not auto-edit. Surface as `OPEN_QUESTION`.
+- **Mention of a project design doc** (`docs/*`, `context/*`) → do not auto-edit. Surface as `OPEN_QUESTION`: "fix would amend `<doc>` — user arbitrates which is canonical."
+- **Mention of `vision.md` or its spec map** → do not auto-edit. Surface as `VISION_AMENDMENT_NEEDED`: the boundary is a director call, and a spec that quietly rewrites the map it is judged against defeats the trace.
+- **Mention of a neighboring `specs/<slug>/spec.md`** → do not auto-edit. Surface as `MAP_CONFORMANCE_GAP` naming both sides; moving surface between two specs is one edit to two files and belongs in the neighbor's own authoring run.
+- **Mention of `features/README.md` or `specs/README.md`** → do not auto-edit, and never resolve a status leak by writing the leaked content into the sidecar yourself. Surface as `OPEN_QUESTION` naming the destination.
 
 Record cross-file escalations in `cross_file_escalations[]`.
 
@@ -556,8 +559,8 @@ Tier-1 weights: CRITICAL=8, HIGH=4, MEDIUM=2, LOW=1. Tier-2 floor: 4.
 **Round:** {round_number} {| `(round 1 — no prior state)` | `(loaded from cache: {n-1} → {n})`}
 **Upstream:** {`vision.md § spec map, entry `{slug}`` | `none (no vision.md — spec is the root artifact)`}
 **State source:** {`Loaded from ~/.claude/cache/review-state/{slug-key}.json` | `Round 1 (no prior state)`}
-**Author sidecar:** {`consulted; N claims verified skipped; M self-prosecution findings skipped; decomposition_gate {present|absent}` | `absent (spec was hand-written)` | `present but SHA differs (treated as hint)`}
-**Authoring mode warning:** {`none` | `sidecar reports authoring_mode: "draft" — /spec-author --draft skipped its gates, ground-truth, and self-prosecution`}
+**Author sidecar:** {`consulted; N claims verified skipped; decomposition_gate {present|absent}` | `absent (spec was hand-written)` | `present but SHA differs (treated as hint)`}
+**Authoring mode warning:** {`none` | `sidecar reports authoring_mode: "draft" — /spec-author --draft skipped its gates, ground-truth, and the imagined-brief-author dry run`}
 **Personas:** {names}
 **Stage 0 shape check:** PASS / N hard findings (sections / Decomposition subsections / forbidden patterns / status tokens / implementation creep)
 **Stage 1 audit:** internal_consistency PASS / N hard; ledger_conformance PASS / N hard; design_doc PASS / N hard
@@ -610,7 +613,7 @@ Tier-1 weights: CRITICAL=8, HIGH=4, MEDIUM=2, LOW=1. Tier-2 floor: 4.
 - [POLISH_PLATEAU] {finding} — non-blocking.
 - [REPO_STATE_DRIFT] HEAD changed from {sha} to {sha}. Re-run.
 
-### Implementability gaps (do NOT gate the verdict)
+### Implementability gaps (do not gate the verdict)
 - `{brief-slug}`: {question}; {where it must be answered}. `/brief-author {slug}` stays blocked; every other slug is authorable.
 
 ### Spec Status: APPROVED / NEEDS USER INPUT
@@ -622,23 +625,23 @@ If `NEEDS USER INPUT`: the next step is **targeted edits to clear the listed blo
 
 ## Hard rules
 
-- **Status-frontmatter check is mandatory and runs first.** A spec with `Status: needs-user-input` is mid-cycle; refuse and point at `/spec-author`.
-- **Stage 0 Structural Shape Check is mandatory.** A spec with missing required sections, a malformed `## Decomposition`, status tokens inside it, or implementation creep is unprosecutable.
-- **Stage 1 is mandatory.** Its targets are internal consistency, the decomposition, the invariant ledger, design docs, external-API reality, and data state — plus the Vision trace and the Map-conformance prosecutor where `vision.md` exists. Where it does not, those two sub-passes do not run and nothing above the spec is looked for.
-- **The three named decomposition checks are mandatory and enumerate from the spec, never from the Coverage table.** A universe read off the table cannot show what the table omitted.
-- **Map conformance runs off-model.** The pin in `_review-common/brief-conformance-prosecutor.md` § Model pin is applied verbatim and recorded; an unrecorded pin means the independence claim does not hold.
-- **Round Memory Pass is mandatory.** State file at the vision-gated key under `~/.claude/cache/review-state/` (NOT in the repo). The non-convergence tripwire runs there every round.
-- **Author sidecar consultation is mandatory when the sidecar exists.** Re-prosecuting author-verified claims without a concrete upstream-change citation is forbidden. Recomputing the coverage map is not re-prosecution — it is the gate check, and disagreement files `AUTHOR_GATE_DRIFT`.
-- **Orchestrator verifies its own edits.** Post-fix premise verification runs after Stage 3d, before classification.
-- **Cross-file fix scope is mandatory when triggered.** Mentions of `CLAUDE.md` / project memory / a design doc escalate as `OPEN_QUESTION`; `vision.md` escalates as `VISION_AMENDMENT_NEEDED`; a neighboring spec escalates as `MAP_CONFORMANCE_GAP`. This skill edits ONLY the spec under review.
-- **Never split a spec, and never resolve a decomposition finding by narrowing.** Splitting is the director's call; deleting a unit, widening a predicate to swallow it, or inventing a slug with no stub makes the table read clean while the narrowing survives.
-- **Same-round focused re-prosecution is mandatory** when ANY of: Stage 3d fixes > 0, cross-file escalations > 0, or post-fix premise verification falsified-claim count > 0. Bounded: exactly one re-pass.
-- **Stage 2 agents return fix lists; never edit files.** All edits applied by the orchestrator in Stage 3.
-- **Never** mark APPROVED while any **gating** blocker class is non-empty — the list in § 3f, which is the registry's Spec-review gate. `IMPLEMENTABILITY_GAP` and `POLISH_PLATEAU` are outside it by construction and an APPROVED verdict carrying either is a normal outcome.
-- **Never** weaken the spec to resolve a finding (drop an invariant, soften verifiability, remove a Non-goal). That's `OPEN_QUESTION`.
-- **Always** quote verbatim from the spec, ledger, design doc, or audit_report when justifying a finding.
-- **No multi-round inner loop.** The same-round re-prosecution is exactly one pass over diff hunks.
-- **Do not re-run `/spec-author` to clear a completed review.** On `NEEDS USER INPUT`, the next step is targeted edits, then re-invoking `/spec-review`. Re-run the author skill only for the mid-cycle `Status: needs-user-input` refuse path, or a wholesale re-author (ask in plain language).
+- Status-frontmatter check runs first; `needs-user-input` refuses per above.
+- Stage 0 Structural Shape Check is mandatory; a spec that fails it is unprosecutable.
+- Stage 1 is mandatory; the Vision trace and Map-conformance prosecutor run only where `vision.md` exists.
+- The three named decomposition checks enumerate from the spec, never from the Coverage table — a universe read off the table cannot show what the table omitted.
+- Map conformance runs off-model, per its recorded pin; an unrecorded pin means the independence claim does not hold.
+- Round Memory Pass is mandatory; state lives at the vision-gated key under `~/.claude/cache/review-state/`, not in the repo.
+- Author sidecar consultation is mandatory when the sidecar exists; recomputing the coverage map is the gate check, not re-prosecution, and disagreement files `AUTHOR_GATE_DRIFT`.
+- Post-fix premise verification runs after Stage 3d, before classification.
+- Cross-file fix scope is mandatory when triggered (§3a–3d table); this skill edits only the spec under review.
+- Never resolve a decomposition finding by narrowing — deleting a unit, widening a predicate to swallow it, or inventing a slug with no stub makes the table read clean while the narrowing survives. Splitting a spec is the director's call.
+- Same-round focused re-prosecution is mandatory when Stage 3d fixes, cross-file escalations, or falsified claims are each > 0 — exactly one re-pass.
+- Stage 2 agents return fix lists; only the orchestrator edits, in Stage 3.
+- Never mark APPROVED while a gating blocker class (§3f) is non-empty. `IMPLEMENTABILITY_GAP` and `POLISH_PLATEAU` don't gate.
+- Never weaken the spec to resolve a finding (drop an invariant, soften verifiability, remove a Non-goal) — that's `OPEN_QUESTION`.
+- Always quote verbatim when justifying a finding.
+- No multi-round inner loop.
+- Don't re-run `/spec-author` to clear a completed review — targeted edits, then re-invoke `/spec-review`. Re-run the author only for the mid-cycle refuse path or a user-requested wholesale re-author.
 
 ## Compliance self-check (before rendering verdict)
 
@@ -683,11 +686,9 @@ If `NEEDS USER INPUT`: the next step is **targeted edits to clear the listed blo
 
 ## Relationship to sister skills
 
-- **`/vision-review`** prosecutes the layer above where `vision.md` exists, and its map-conformance stage checks every shipped spec against its entry. This skill is where a split line is finally tested — on a concrete rule, each time a spec is authored against it — the same way the chunk-plan layer is what finally proves an engineering plan's DAG. A boundary defect found here belongs upstream, in the next `/vision-author` run.
-- **`/spec-author`** writes the spec and the author sidecar this skill consults. The author runs its gates, ground-truth verification, and self-prosecution at write time; this skill prosecutes what the author missed, what the user introduced via manual edits since, and whether the author's own gate numbers still hold.
-- **`/brief-author` and `/brief-review-v2`** consume the spec as their upstream master: the author reads its `## Decomposition` stub for the feature under work, and the reviewer traces brief Goals to spec capabilities and checks brief Non-goals against spec promises. `/brief-author` refuses for a slug carrying an open `IMPLEMENTABILITY_GAP`. A spec defect surfaced at the brief layer belongs upstream — feeding back into the next `/spec-author` invocation.
+- **`/vision-review`** prosecutes the layer above where `vision.md` exists. A boundary defect found here belongs upstream, in the next `/vision-author` run.
+- **`/spec-author`** writes the spec and the author sidecar this skill consults.
+- **`/brief-author` and `/brief-review-v2`** consume the spec as their upstream master; `/brief-author` refuses for a slug carrying an open `IMPLEMENTABILITY_GAP`. A spec defect surfaced at the brief layer feeds back into the next `/spec-author` invocation.
 - **`/engineering-plan-review-v2`** and **`/plan-review-v2`** inherit the spec transitively through the brief.
 
-**No separate Imagined-Implementer phase.** `/engineering-plan-review-v2` runs one because its plan pre-decides cross-chunk wiring for *multiple* downstream chunk plans. The spec's downstream is many *independent* briefs, each authored and reviewed on its own. The imagined-brief-author lens runs at authoring time and is recomputed in Stage 1 against the sidecar's gaps; the same lens also folds into Stage 2's `{skill_specific_extensions}` so every persona reads the spec as the brief author will.
-
-This skill exists to give the spec — and the decomposition it carries — the same adversarial review surface the brief, engineering plan, and chunk plans already enjoy.
+**No separate Imagined-Implementer phase.** The spec's downstream is many *independent* briefs, each authored and reviewed on its own, unlike an engineering plan that pre-decides cross-chunk wiring for multiple chunk plans at once. The imagined-brief-author lens runs at authoring time, is recomputed in Stage 1, and folds into Stage 2's `{skill_specific_extensions}`.

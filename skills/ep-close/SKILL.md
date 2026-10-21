@@ -18,9 +18,9 @@ Already closed (marker present) → report the existing closure line and stop. N
 
 ## Invoking this skill means implementation is complete — trust it, never verify (don't waste tokens)
 
-**Invoking `/ep-close` IS the statement that the plan's implementation is finished.** The invocation itself asserts: *every chunk in this plan shipped — seal it.* The user does not need to prove it, and this skill does not audit it. Treat the invocation exactly as the user telling you the implementation is complete, and act on it (`memory/feedback_trust_user_stated_facts.md`).
+**Invoking `/ep-close` IS the statement that every chunk in this plan shipped — seal it.** The user does not need to prove it and this skill does not audit it; treat the invocation exactly as the user telling you it's complete.
 
-**Do NOT spend tool calls verifying shipment.** No `git log --grep` per chunk, no matching slugs to commit subjects, no `gh pr list`, no fetch, no checking that chunk plan files exist. Commit conventions paraphrase, chunks get re-scoped mid-flight, and a per-slug audit turns a one-minute seal into an archaeology session that ends by asking the user to confirm what the invocation already said. The only read of the plan is parsing the chunk index for the count and slugs the decisions entry lists — bookkeeping, not verification. If the user volunteers that something is unshipped, record it verbatim in the decisions entry and close anyway — the director call is theirs.
+**Do not spend tool calls verifying shipment.** No `git log --grep` per chunk, no matching slugs to commit subjects, no `gh pr list`, no fetch, no checking that chunk plan files exist. Commit conventions paraphrase, chunks get re-scoped mid-flight, and a per-slug audit turns a one-minute seal into an archaeology session that ends by asking the user to confirm what the invocation already said. The only read of the plan is parsing the chunk index for the count and slugs the decisions entry lists — bookkeeping, not verification. If the user volunteers that something is unshipped, record it verbatim in the decisions entry and close anyway — the director call is theirs.
 
 ## Writes
 

@@ -29,12 +29,12 @@ This is the engineering-plan layer. Sister skill `/plan-review-v2` reviews chunk
 
 1. **The brief** (`features/<feature>/brief.md`) is the contract for *what* this feature delivers. Every chunk in the engineering plan must trace back to a Goal, User-facing change, or Supporting infrastructure entry in the Brief Mapping. A chunk that doesn't trace is either evidence of a missing Goal (update the brief) or an unjustified chunk (drop it).
 
-   **Carve-out — brief premises are NOT canonical.** The brief's `## Problem` (or equivalent) section makes load-bearing claims about the operating environment (live users, concurrency, monitoring, SLAs, deployment posture). When those environmental claims contradict project memory / `CLAUDE.md` / source-of-truth files, the brief is solving a phantom problem and the plan inherits the phantom. The brief-environment premise check inside Persona Prosecution interrogates these claims and may file a `brief-environment` RESET that short-circuits the review — see Persona Prosecution below.
+   **Carve-out — brief premises are not canonical.** The brief's `## Problem` (or equivalent) section makes load-bearing claims about the operating environment (live users, concurrency, monitoring, SLAs, deployment posture). When those environmental claims contradict project memory / `CLAUDE.md` / source-of-truth files, the brief is solving a phantom problem and the plan inherits the phantom. The brief-environment premise check inside Persona Prosecution interrogates these claims and may file a `brief-environment` RESET that short-circuits the review — see Persona Prosecution below.
 2. **The repo** is the contract for *how* the plan can be executed. Architecture claims, file paths, existing patterns, CI workflows, and chunk dependencies must match the branch the plan executes on.
 
 **The spec binds through the brief, and only through it.** Grounding at this layer is parental: the plan is prosecuted against its brief and the repo, and this skill never reads `vision.md`. The parent spec reaches the review through one channel — the brief's `**Spec:**` header, resolved by file presence — and constrains three things: which surface this plan's chunks may implement (the `## Decomposition` Coverage table), where a boundary-adjacent chunk belongs (a seam's split-line predicate), and which boundary calls are already settled (Active `Status: bound` entries in the spec's decisions logs — the per-spec log and the shared `specs/decisions.md`, nearest first — which bind **transitively** here and are never re-litigated at this layer). No header resolving to a real spec, or a spec with no `## Decomposition`, and every spec-layer check below is a recorded no-op: the plan is prosecuted against its brief and the repo alone, and no other stage changes.
 
-**Sibling tracks are one feature.** When this feature has more than one engineering plan, the plan under review is one track of a co-delivered whole (`~/.claude/skills/_plan-common/layout.md`) — nothing goes live on a merge, so the feature ships only through a deliberate whole-feature deploy. Do not review the track as independently shippable. A track delivering no brief Goal on its own, a chunk consumed only by a sibling track, and cross-track wiring left to the sibling's own cycle are the feature's structure, not orphan / integration / go-live / undelivered-Goal defects — file none of them (`~/.claude/skills/_review-common/principles.md` § Sibling-plan co-delivery, `_review-common/critical-pairs.md` § P-EP-SIBLING-CODELIVERY). Coverage still binds: a Goal **no** sibling track delivers is a real gap, and a cross-track shared contract whose export and import have drifted is a real finding. A sibling carrying the `/ep-close` closure marker is a sealed contract: never file a finding whose resolution adds a chunk to it or amends it — resolution paths route the scope into the plan under review, a new track, or a new feature (`_plan-common/layout.md` § Closed engineering plans).
+**Sibling tracks are one feature.** When this feature has more than one engineering plan, the plan under review is one track of a co-delivered whole — review it accordingly, never as independently shippable (`~/.claude/skills/_plan-common/layout.md`; `~/.claude/skills/_review-common/principles.md` § Sibling-plan co-delivery; `_review-common/critical-pairs.md` § P-EP-SIBLING-CODELIVERY). A sibling carrying the `/ep-close` closure marker is a sealed contract: never file a finding whose resolution adds a chunk to it or amends it — route the scope into the plan under review, a new track, or a new feature (`_plan-common/layout.md` § Closed engineering plans).
 
 ## Usage
 
@@ -62,7 +62,7 @@ Split `$ARGUMENTS` on whitespace. Classify each token, in this order:
 - `--personas` → all subsequent non-path tokens are persona names.
 - `<feature>/<track>` where `features/<feature>/plans/<track>/engineering-plan.md` exists → that plan root. **Test this before the path rule** — a track reference contains a `/` but is not a filesystem path.
 - Token ends with `.md`, or starts with `./` / `/` / `features/` → plan path.
-- Token matches a directory name under `features/` → resolve its plan roots per `_plan-common/layout.md`. Exactly one → review it. Two or more → list the tracks with each plan's `Status:` field and ask which; do NOT pick one.
+- Token matches a directory name under `features/` → resolve its plan roots per `_plan-common/layout.md`. Exactly one → review it. Two or more → list the tracks with each plan's `Status:` field and ask which; do not pick one.
 - Otherwise → treated as a feature name; if it resolves to no plan root, stop and report.
 
 No arguments → enumerate `features/*/engineering-plan.md` **and** `features/*/plans/*/engineering-plan.md`, list with feature name (plus track, where tracked) and the brief's `Status:` field. Ask which to review.
@@ -72,7 +72,7 @@ Throughout the rest of this skill, **`<plan-root>`** means the directory holding
 ## Persona resolution
 
 ### Explicit personas
-Load each from `personas/{name}.md`, resolved relative to the **project root (cwd — the repository being reviewed)**, NOT the skill directory. The persona files are project-specific and live at the repo root (`./personas/*.md`); do not look under `~/.claude/skills/engineering-plan-review-v2/`. Reviewed by every listed persona in parallel. If a listed persona file is genuinely absent from the project root → stop and report; do NOT silently fall back to uncalibrated inline archetype lenses (that produces an under-calibrated verdict indistinguishable from a real one).
+Load each from `personas/{name}.md`, resolved relative to the **project root (cwd — the repository being reviewed)**, not the skill directory. The persona files are project-specific and live at the repo root (`./personas/*.md`); do not look under `~/.claude/skills/engineering-plan-review-v2/`. Reviewed by every listed persona in parallel. If a listed persona file is genuinely absent from the project root → stop and report; do not silently fall back to uncalibrated inline archetype lenses (that produces an under-calibrated verdict indistinguishable from a real one).
 
 ### Auto-assignment (no `--personas`)
 Default tribunal is **3 personas in parallel**:
@@ -90,17 +90,14 @@ If the plan's content strongly skews toward one domain, swap one of these for a 
 
 ```
 Status-frontmatter check        (deterministic, hard short-circuit, runs first)
-  ↓ Status: needs-user-input on plan or upstream brief → REFUSE; stop
+  ↓ Status: needs-user-input on plan or upstream brief → refuse; stop
 Structural Lint Gate            (deterministic, hard short-circuit)
   ↓ runs /plan-lint; FAIL → emit STRUCTURAL_LINT_FAILED, stop
 Round Memory Pass               (deterministic, no LLM judgment)
   ↓ loads ~/.claude/cache/review-state/<feature>[__<track>]__engineering-plan.json; computes
   ↓ plan_growth_flag and section_diff_report for round_number > 1
-  ↓ runs the Remediation-completeness pass over the prior round's prior_blockers —
-  ↓   closed? swept into every coupled site? arbitration recorded in decisions.md?
-  ↓   files REMEDIATION_INCOMPLETE / DECISIONS_PROVENANCE_GAP as pre_resolved_hard_findings.
-  ↓   This is the between-round counterpart to post-fix verification, which sees only
-  ↓   the orchestrator's own edits and is structurally blind to user remediation.
+  ↓ runs the Remediation-completeness pass over the prior round's prior_blockers,
+  ↓   filing REMEDIATION_INCOMPLETE / DECISIONS_PROVENANCE_GAP as pre_resolved_hard_findings
 Ground Truth Pass               (deterministic, no LLM judgment)
   ↓ resolves the parent spec from the brief's `**Spec:**` header by file presence
   ↓   (no header → spec-layer checks record N/A; header naming a missing file →
@@ -126,7 +123,7 @@ Persona Prosecution             (LLM judgment, M parallel agents)
 Imagined-Implementer Dry Run    (LLM judgment, 1 agent)
   ↓ produces undecided_decisions (with severity_test) +
   ↓ needed_identifiers + scope_reduction_candidates
-  ↓ (chunk selected by cross-chunk-contract density, NOT dep-order)
+  ↓ (chunk selected by cross-chunk-contract density, not dep-order)
 Structural Sweep                (UNSEEDED matrix completion, 1 agent per universe)
   ↓ Universe L — every gate × every condition: is every failing state exitable?
   ↓ Universe P — every destructive path × every protection the plan itself requires
@@ -163,17 +160,17 @@ Orchestrator Decision           (deterministic + judgment)
   ↓ renders three-state verdict + persists state file for next round
 ```
 
-There is no inner loop. If the verdict is `APPROVED` (shape-correct but cross-chunk decisions remain undecided), per-chunk plan writing is NOT yet unblocked — the user resolves the open decisions in the engineering plan and re-invokes to seek `CLOSED`. Only `CLOSED` unblocks per-chunk plan writing.
+There is no inner loop. If the verdict is `APPROVED` (shape-correct but cross-chunk decisions remain undecided), per-chunk plan writing is not yet unblocked — the user resolves the open decisions in the engineering plan and re-invokes to seek `CLOSED`. Only `CLOSED` unblocks per-chunk plan writing.
 
 ---
 
-## Status-frontmatter check (MANDATORY, HARD SHORT-CIRCUIT, RUNS BEFORE STRUCTURAL LINT)
+## Status-frontmatter check (short-circuits, runs before Structural Lint)
 
 `Read` the engineering plan's YAML frontmatter. Extract the `Status:` value.
 
 `Status:` is a ternary signal: `needs-user-input` (mid-cycle), `closed` (implementation complete, written only by `/ep-close`), or absent (ready). Other lifecycle signals (Frozen, Archived) come from git/PR state, not frontmatter.
 
-- **`Status: needs-user-input`** → stop. Do NOT spawn the Structural Lint Gate or anything after. The artifact is mid-cycle by design (the partial draft was written by `/engineering-plan-author` with a `## Pending blockers` section appended; the user is between resolving blockers and re-invoking the author skill). Emit:
+- **`Status: needs-user-input`** → stop. Do not spawn the Structural Lint Gate or anything after. The artifact is mid-cycle by design (the partial draft was written by `/engineering-plan-author` with a `## Pending blockers` section appended; the user is between resolving blockers and re-invoking the author skill). Emit:
 
   ```
   STATUS: REFUSED (artifact in mid-cycle authoring state)
@@ -189,7 +186,7 @@ There is no inner loop. If the verdict is `APPROVED` (shape-correct but cross-ch
   `/engineering-plan-review-v2` once the plan is back to no-Status-field state.
   ```
 
-- **`Status: closed`** → stop. Do NOT spawn anything. The plan is implementation complete and sealed by `/ep-close` (`~/.claude/skills/_plan-common/layout.md` § Closed engineering plans) — there is nothing left to review, and a review round would manufacture amendments a closed plan cannot accept. Emit:
+- **`Status: closed`** → stop. Do not spawn anything. The plan is implementation complete and sealed by `/ep-close` (`~/.claude/skills/_plan-common/layout.md` § Closed engineering plans) — there is nothing left to review, and a review round would manufacture amendments a closed plan cannot accept. Emit:
 
   ```
   STATUS: REFUSED (engineering plan closed — implementation complete)
@@ -201,13 +198,13 @@ There is no inner loop. If the verdict is `APPROVED` (shape-correct but cross-ch
   entry in decisions.md, then re-invoke.
   ```
 
-- **No `Status:` field, OR any other value** → proceed normally. The Round Memory Pass consults the engineering-plan-author sidecar at `~/.claude/cache/author-state/<feature>[__<track>]__engineering-plan.json` — author and reviewer address one plan by one slug, derived per `~/.claude/skills/_plan-common/layout.md` § State-slug derivation; if `authoring_mode: "draft"` is set there (the plan was written via `/engineering-plan-author --draft`, skipping Plan-lint, Concern-lint, Ground-truth, Self-prosecution, and Imagined-Implementer), the verdict surfaces a draft warning. Persona prosecution still runs.
+- **No `Status:` field, OR any other value** → proceed normally. The Round Memory Pass consults the engineering-plan-author sidecar at `~/.claude/cache/author-state/<feature>[__<track>]__engineering-plan.json` — author and reviewer address one plan by one slug, derived per `~/.claude/skills/_plan-common/layout.md` § State-slug derivation; if `authoring_mode: "draft"` is set there (the plan was written via `/engineering-plan-author --draft`, skipping Plan-lint, Concern-lint, Ground-truth, and Imagined-Implementer), the verdict surfaces a draft warning. Persona prosecution still runs.
 
 The check is deterministic and runs before any LLM judgment or shell invocation. A `Status: needs-user-input` artifact never reaches the Structural Lint Gate.
 
 Also `Read` the upstream brief (`features/<feature>/brief.md`) and apply the same check: a `Status: needs-user-input` brief means the upstream is mid-cycle, and the engineering plan derived from it cannot be reviewed cleanly until the brief is hardened. Refuse with the same template, redirected at `/brief-author <feature>`.
 
-## Structural Lint Gate (MANDATORY, HARD SHORT-CIRCUIT)
+## Structural Lint Gate (short-circuits)
 
 ```bash
 python3 ~/.claude/skills/plan-lint/lint.py <plan-root>
@@ -270,7 +267,7 @@ On a cold start, skip the plan-growth and section-diff sub-passes and proceed to
 Compute current plan word count (`wc -w <plan-root>/engineering-plan.md`). Compare to `last_plan_word_count`.
 
 - **Growth ≤ 20%** → no marker; persona prosecution proceeds normally.
-- **Growth > 20%** → set `plan_growth_flag: true`. Persona Prosecution agent prompts MUST be prepended with:
+- **Growth > 20%** → set `plan_growth_flag: true`. Persona Prosecution agent prompts must be prepended with:
 
   > **Plan grew {N}% since last review ({old_words} → {new_words} words).** Findings against text added since the last review are likely *responses to prior-round blockers*. Tag each finding `regression_risk: yes | no` based on whether the cited text overlaps with sections marked `<!-- round-N addition -->` or sections whose hash differs from `section_hashes` in the state file. Findings tagged `regression_risk: yes` will have severity downgraded one tier (CRITICAL → HIGH → MEDIUM → LOW) by the orchestrator unless you can name a *specific failure mode the added text creates* (not just "the added text is imprecise"). The orchestrator applies the downgrade mechanically; your job is to file the tag honestly.
 
@@ -294,13 +291,13 @@ If `round_number > 1`, build a section-level diff:
    removed: [<heading>, ...]
    ```
 
-Persona Prosecution agent prompts on `round_number > 1` MUST be prepended with:
+Persona Prosecution agent prompts on `round_number > 1` must be prepended with:
 
 > **This is round {N} of review. The following sections are UNCHANGED since round {N-1}:** `{unchanged headings}`. **These sections were prosecuted and accepted last round.** You may file findings against them only if you can name (a) a specific defect that prior personas missed AND (b) why the prior round's lens did not catch it (new persona type? new evidence? cross-section interaction surfaced by the modified sections?). Findings against unchanged sections without both (a) and (b) are auto-retracted by the orchestrator. Sections marked `modified` and `added` get full prosecution latitude.
 
-This is the **diff-based prosecution gate**. It does NOT blind personas to unchanged sections — they still read them for context — but it raises the bar for filing new findings against text that previously passed review.
+This is the **diff-based prosecution gate**. It does not blind personas to unchanged sections — they still read them for context — but it raises the bar for filing new findings against text that previously passed review.
 
-### Remediation-completeness pass (round_number > 1, MANDATORY)
+### Remediation-completeness pass (round_number > 1)
 
 Post-fix premise verification and the same-round focused re-prosecution both cover **orchestrator-applied** fixes, inside the round that applied them. Neither can see the remediation the *user* writes **between** rounds, which is the larger surface: a `NEEDS USER INPUT` verdict hands back N blockers, the user edits the plan, and the next round meets that new text with nothing but ordinary prosecution latitude. The recurring failure is not a bad fix — it is a fix that lands in the one or two sections that motivated the blocker and never reaches the sites coupled to them, so the blocker reads as closed while its consequences are unbuilt. `prior_blockers` and `recently_resolved_blockers` are consulted only to *retract* re-prosecution; nothing verifies *completion*. This pass is that check, and it runs before Persona Prosecution so its findings enter Stage 2 as `pre_resolved_hard_findings`.
 
@@ -316,13 +313,13 @@ Record the result as `remediation_completeness` in the state file: `{blocker, cl
 
 ### Persist on exit
 
-Per the shared file, plus `last_plan_word_count` ← current word count and `section_hashes` ← rebuilt from the current plan. On `CLOSED`, leave the file in place: a later invocation after a brief amendment needs the round count to apply these gates correctly.
+Per the shared file, plus `last_plan_word_count` ← current word count and `section_hashes` ← rebuilt from the current plan. Append this round's ceiling-diverted findings to `residuals.md` (`_review-common/round-memory.md` § Round ceiling) before committing, so the file rides in the round's commit, and name its path and new-row count on the verdict. On `CLOSED`, leave the file in place: a later invocation after a brief amendment needs the round count to apply these gates correctly.
 
 ---
 
-## Ground Truth Pass (MANDATORY, NO LLM JUDGMENT)
+## Ground Truth Pass (no LLM judgment)
 
-Sub-passes in order: Parent-spec resolution, Brief Trace, Decomposition trace, Repo Reality, Structural Lint (style), Chunk-surface estimator, Decision-Closure Audit, Mechanical Fixes. Persona Prosecution agents MUST NOT re-prosecute facts verified here.
+Sub-passes in order: Parent-spec resolution, Brief Trace, Decomposition trace, Repo Reality, Structural Lint (style), Chunk-surface estimator, Decision-Closure Audit, Mechanical Fixes. Persona Prosecution agents must not re-prosecute facts verified here.
 
 ### Parent-spec resolution (mechanical; degrades by file presence)
 
@@ -485,7 +482,7 @@ File `CHUNK_SURFACE_EXCESS` as a HARD blocker when ANY of: `concern_count >= 5`,
 
 **Author state cross-check.** Read the author sidecar under this review's own slug, `~/.claude/cache/author-state/<feature>[__<track>]__engineering-plan.json` (derivation in `~/.claude/skills/_plan-common/layout.md` § State-slug derivation). If `chunk_surface_estimator` is absent, OR if any row's `verdict` recorded there is `passed` but the reviewer's recomputation says `excess`, OR if the author state's recorded counts disagree with the reviewer's recomputation, file the resulting `CHUNK_SURFACE_EXCESS` blocker AND a separate `AUTHOR_GATE_DRIFT` finding noting the author state did not run or recorded different counts (helps the user notice when a hand-edit bypassed `/engineering-plan-author`).
 
-**Carry-forward exemption.** `CHUNK_SURFACE_EXCESS` is NOT subject to decisions-log-first carry-forward consultation. Surface excess is a structural property of the row, not an arbitration question; a `decisions.md` row binding *what* the chunk does cannot bind *how much*. Only a `decisions.md` row whose Resolution column explicitly acknowledges the aggregate surface as intentional (containing language like "surface acknowledged", "feature-sized chunk accepted", "atomic landing surface arbitrated") retracts the blocker. Bare keyword matches against component concerns of the row do NOT retract.
+**Carry-forward exemption.** `CHUNK_SURFACE_EXCESS` is not subject to decisions-log-first carry-forward consultation. Surface excess is a structural property of the row, not an arbitration question; a `decisions.md` row binding *what* the chunk does cannot bind *how much*. Only a `decisions.md` row whose Resolution column explicitly acknowledges the aggregate surface as intentional (containing language like "surface acknowledged", "feature-sized chunk accepted", "atomic landing surface arbitrated") retracts the blocker. Bare keyword matches against component concerns of the row do not retract.
 
 The blocker's actionable resolutions match the author skill's: split the row into N sibling chunks with explicit dependency edges; extract a foundational sub-chunk that other siblings depend on; or cite a `decisions.md` row that arbitrates aggregate surface (per the language above).
 
@@ -515,13 +512,13 @@ Record `{section_heading, line_range, verbatim_quote, surrounding_paragraph}` pe
 - **`brief-layer`** — names a residual gap, accepted user-facing tradeoff, scoped non-goal, scope expansion, or product-shape decision. Belongs in `brief.md`.
 - **`unclear`** — topic cannot be classified mechanically with confidence.
 
-**Prior-classification consistency check (MANDATORY).**
+**Prior-classification consistency check.**
 
 Before emitting findings, `Read` `features/<feature>/decisions.md` if it exists. For every deferral classified `cross-chunk-wiring` or `brief-layer` in the previous step, search `decisions.md` for prior entries naming the same surface (heuristics: matching identifier name, matching section heading, matching verbatim phrase fragment ≥4 words).
 
 If a prior `decisions.md` entry is found AND it bound the surface to a different classification (e.g., previously declared `chunk-internal` and now being flagged `cross-chunk-wiring`, or vice-versa), the current classification is a **reclassification** — only an Active bound entry (one in the `## Active (bound)` section with `Status: bound`) counts as the binding prior classification; a `superseded`/`obsolete` entry in the `## Archived (superseded / obsolete)` tail is not a live binding (per `~/.claude/skills/_review-common/principles.md` § What counts as a bound entry).
 
-Reclassifications must include a one-sentence justification grounded in repo state that changed since the prior entry (new file added, new dependency, schema migration, brief amendment) — NOT just "on re-reading I see this is cross-chunk." Without a justification:
+Reclassifications must include a one-sentence justification grounded in repo state that changed since the prior entry (new file added, new dependency, schema migration, brief amendment) — not just "on re-reading I see this is cross-chunk." Without a justification:
 
 - The HARD classification is **downgraded to `OPEN_QUESTION`** ("classification differs from prior round; user must arbitrate"). The user picks which classification stands.
 - Record `prior_classification: <old>; current_classification: <new>; justification: <none | one sentence>` in the finding.
@@ -530,7 +527,7 @@ This step exists because round-N may classify a deferral cross-chunk-wiring (for
 
 If `decisions.md` does not exist or contains no matching entry, no consistency check applies — proceed to emit findings normally.
 
-**Spec-log consultation (MANDATORY when a parent spec resolved).**
+**Spec-log consultation (when a parent spec resolved).**
 
 `Read` the parent spec's decisions logs alongside the feature's own — `specs/<slug>/decisions.md` beside a per-system spec **and** the shared `specs/decisions.md` alongside it, nearest first (the per-spec log wins where both bind the same call); root `decisions.md` beside a root spec that carries `## Decomposition`. Only `## Active (bound)` entries bind in any of them; a `superseded` / `obsolete` entry in the `## Archived` tail never arbitrates (per `~/.claude/skills/_review-common/principles.md` § What counts as a bound entry). The logs **split by subject**: a call about which briefs exist or where a boundary sits lives in the spec's log; a call inside one feature's scope lives in the feature's log. Bound decisions are transitive — a boundary or seam call bound one layer up binds this plan and is **never re-litigated here**.
 
@@ -598,15 +595,15 @@ Bulleted facts list (not verbose YAML):
 
 ---
 
-## Brief-conformance Audit (Stage 1.5 — MANDATORY, HARD findings exempt from carry-forward)
+## Brief-conformance Audit (Stage 1.5; HARD findings exempt from carry-forward)
 
 Per `_review-common/principles.md` § Cross-artifact authority order, brief Goals and Non-goals are Class A — `brief.md > decisions.md > engineering plan`. This stage prosecutes Class A contradictions BEFORE persona prosecution, so its findings enter Stage 2 as `pre_resolved_hard_findings` exempt from decisions-log-first retraction.
 
-The audit is a parallel batch of subagents: one Brief-conformance Prosecutor (trespass + delivery + verifiability, over the whole brief) plus one Scope-fidelity Adversary per at-risk Goal (scope/authority/timing parity, one Goal each, in isolation). Pattern matching and keyword extraction cannot carry this gate: trespasses surface under arbitrary vocabulary (a Non-goal forbidding "resumability infrastructure" trespassed by a chunk called `checkpointConvention` shares zero keywords), and keyword scans produce false positives on plan sections that mention a Non-goal noun in order to *honor* the Non-goal. Behavioral reasoning is the only honest gate — and for parity specifically, reasoning done in ISOLATION per Goal, because the same reasoning batched across many items goes charitable and misses narrowings (validated this way).
+The audit is a parallel batch of subagents: one Brief-conformance Prosecutor (trespass + delivery + verifiability, over the whole brief) plus one Scope-fidelity Adversary per at-risk Goal (scope/authority/timing parity, one Goal each, in isolation). Pattern matching and keyword extraction cannot carry this gate: trespasses surface under arbitrary vocabulary (a Non-goal forbidding "resumability infrastructure" trespassed by a chunk called `checkpointConvention` shares zero keywords), and keyword scans produce false positives on plan sections that mention a Non-goal noun in order to *honor* the Non-goal. Behavioral reasoning is the only honest gate — and for parity specifically, reasoning done in ISOLATION per Goal, because the same reasoning batched across many items goes charitable and misses narrowings.
 
 ### Procedure
 
-1. **Spawn both roles in one parallel batch** (Agent tool, `general-purpose`, default subagent type), using the two prompts in `~/.claude/skills/_review-common/brief-conformance-prosecutor.md`. **Every agent in this batch takes an explicit off-model `model` override** per that file's § Model pin (default `sonnet`; `opus` if the session is already Sonnet) — never inherit the session model, since a judge sharing the authoring model's priors is the bias this gate exists to remove. Record the pinned model as `brief_conformance_report.conformance_gate_model`.
+1. **Spawn both roles in one parallel batch** (Agent tool, `general-purpose`, default subagent type), using the two prompts in `~/.claude/skills/_review-common/brief-conformance-prosecutor.md`. **Every agent in this batch takes an explicit off-model `model` override** per that file's § Model pin (default `sonnet`; `opus` if the session is already Sonnet) — never inherit the session model. Record the pinned model as `brief_conformance_report.conformance_gate_model`.
 
    **(a) One Brief-conformance Prosecutor** (trespass + delivery + verifiability), substituting:
    - `{brief_path}` = `features/<feature>/brief.md`
@@ -616,9 +613,9 @@ The audit is a parallel batch of subagents: one Brief-conformance Prosecutor (tr
    - `{plan_layer}` = `engineering-plan`
    - `{additional_examples}` = the calibration examples accumulated in the state file's `brief_conformance_calibration_examples` (empty on first invocation; grows as the user resolves false positives by binding explicit `## Decisions closure` arbitration entries)
 
-   **(b) One Scope-fidelity Adversary per at-risk Goal**, each with the second prompt and exactly ONE Goal. First enumerate the brief's Goals and select the **at-risk subset** — a Goal that carries a domain quantifier ("every", "across", "all", "any", "going forward", "at every surface") OR names an authoritative signal/basis the outcome must be judged on. Single-surface concrete Goals are not at-risk and get no adversary. For each selected Goal, substitute `{goal_under_review}` = that Goal verbatim; the other four substitutions are identical to (a). **NEVER batch multiple Goals into one adversary** — isolation is the load-bearing, validated separation (a shortfall an isolated judgment catches is missed when many items share one attention window). Record which Goals were selected and which were skipped-as-not-at-risk in the `brief_conformance_report` (below) so coverage is auditable and not silently truncated. When unsure whether a Goal is at-risk, spawn the adversary.
+   **(b) One Scope-fidelity Adversary per at-risk Goal**, each with the second prompt and exactly ONE Goal. First enumerate the brief's Goals and select the **at-risk subset** — a Goal that carries a domain quantifier ("every", "across", "all", "any", "going forward", "at every surface") OR names an authoritative signal/basis the outcome must be judged on. Single-surface concrete Goals are not at-risk and get no adversary. For each selected Goal, substitute `{goal_under_review}` = that Goal verbatim; the other four substitutions are identical to (a). **never batch multiple Goals into one adversary** — isolation is the load-bearing, validated separation (a shortfall an isolated judgment catches is missed when many items share one attention window). Record which Goals were selected and which were skipped-as-not-at-risk in the `brief_conformance_report` (below) so coverage is auditable and not silently truncated. When unsure whether a Goal is at-risk, spawn the adversary.
 
-2. **Receive every role's JSON output and merge the `findings` arrays into one list** (schemas are identical). Parse `brief_conformance_check`, `rationale`, and `findings` from each. If any single role's output is malformed (missing required fields, severity outside the allowed set, finding without both verbatim quotes), surface as an internal error and re-spawn ONLY that role once — do NOT silently file malformed findings and do NOT re-spawn the whole batch.
+2. **Receive every role's JSON output and merge the `findings` arrays into one list** (schemas are identical). Parse `brief_conformance_check`, `rationale`, and `findings` from each. If any single role's output is malformed (missing required fields, severity outside the allowed set, finding without both verbatim quotes), surface as an internal error and re-spawn only that role once — do not silently file malformed findings and do not re-spawn the whole batch.
 
 3. **Pass merged findings into Stage 2.** Each finding becomes a `pre_resolved_hard_findings` entry visible to every persona's prompt. Personas may file ADDITIONAL findings but cannot retract Stage 1.5 ones — the orchestrator drops persona findings whose substance contradicts a Stage 1.5 finding's evidence (with note `retracted: contradicts pre-resolved Stage 1.5 finding {id}`).
 
@@ -663,6 +660,7 @@ Use the template in `~/.claude/skills/_review-common/agent-prompt.md`. Substitut
 - `{audit_report_bullets}` — Ground Truth audit (compact bullets)
 - `{pre_resolved_hard_findings}` — anything Ground Truth already raised
 - `{active_critical_pair_subset}` — `P-CLASS-SCOPE, P-FULL-FILE, P-EP-IMPL-DETAIL, P-EP-BRIEF-GOALS, P-EP-VERIFIED-BY, P-EP-RISK-DEPTH, P-EP-DECISION-LOC`
+- `{settled_sections}` / `{last_clean_round}` — per `_review-common/round-memory.md` § Settled-section bar: the H2 sections whose hash matches `clean_section_hashes`, and `last_clean_round`; `none` / `n/a` before the first clean verdict
 - `{target_locator}` — engineering plan path
 - `{how_to_get_it}` — `Read <plan-root>/engineering-plan.md`, `Read features/<feature>/brief.md`, `Read features/<feature>/decisions.md` (if exists). Under the tracked layout, also name the sibling tracks' plans as context-only reads: a chunk this plan does not own may still be the counterpart of a seam it registers.
 - `{pr_description_or_brief_mapping}` — pointer to the brief; agents Read on demand
@@ -690,7 +688,7 @@ The plan and brief are passed by *path*; agents Read them. The persona file is r
 >
 > 3. A claim that does not survive verification is a **premise inversion** of subclass `repo-state`. File at severity **`RESET`** at the top of your output, in the `resets:` block (schema below). Mark `subclass: repo-state`.
 >
-> 4. Be calibrated. A premise inversion is "the plan claims `STALENESS_THRESHOLD_MS = 7d` causes re-fire on cohort Persons; the predicate I just read at the cited line in fact only re-fires when X also holds, so the claimed regression doesn't exist." It is NOT "the plan's tone is too pessimistic."
+> 4. Be calibrated. A premise inversion is "the plan claims `STALENESS_THRESHOLD_MS = 7d` causes re-fire on cohort Persons; the predicate I just read at the cited line in fact only re-fires when X also holds, so the claimed regression doesn't exist." It is not "the plan's tone is too pessimistic."
 >
 > #### Brief-environment premise check (the brief's stated problem)
 >
@@ -704,7 +702,7 @@ The plan and brief are passed by *path*; agents Read them. The persona file is r
 >
 > 4. A brief environmental claim that does not survive verification is a **premise inversion** of subclass `brief-environment`. File at severity **`RESET`** with `subclass: brief-environment`. The fix is not to edit the brief silently — it is to flag the mismatch so the user re-scopes both brief and plan.
 >
-> 5. Be calibrated. A brief-environment RESET is "the brief assumes 'live users may observe partial state during cascade rewrites, requiring atomic transactions per author' but `CLAUDE.md` records 'NO existing users yet — App has NOT been given to anyone'; the per-author atomicity machinery solves a non-existent observation hazard." It is NOT "the brief's prose is alarmist" or "the brief could be tighter." If you cannot name a specific environmental claim and a specific contradicting ground-truth source, do not file.
+> 5. Be calibrated. A brief-environment RESET is "the brief assumes 'live users may observe partial state during cascade rewrites, requiring atomic transactions per author' but `CLAUDE.md` records 'NO existing users yet — App has not been given to anyone'; the per-author atomicity machinery solves a non-existent observation hazard." It is not "the brief's prose is alarmist" or "the brief could be tighter." If you cannot name a specific environmental claim and a specific contradicting ground-truth source, do not file.
 >
 > #### RESETs block schema (both sub-passes)
 >
@@ -731,10 +729,12 @@ The plan and brief are passed by *path*; agents Read them. The persona file is r
 >
 > Imagine implementing this plan from a cold start. What second-order issues surface during execution that the plan does not address? What scenario can you construct where executing wave N verbatim leaves wave N+1 unable to start? What `--apply` step runs against an inconsistent state because a precondition is missing?
 >
+> **Chunk concern (halved-work test).** For each chunk-index row: *if you halved the work this row implies, would the other half still be a coherent shippable thing?* If yes, file a HIGH finding that the row is multi-concern, naming the two halves. Conjunctions alone are not evidence. `/engineering-plan-author` does not run this test.
+>
 > **`decision_classification_unclear` items.** Ground Truth may pass you deferral findings classified as `unclear`. You have brief and plan in scope; render judgment. If you judge a deferral cross-chunk-wiring or brief-layer, file the corresponding HARD finding. If chunk-internal, file no finding.
 >
 > Severity additions for engineering plans:
-> - **RESET**: a load-bearing premise about current system state is false. In the `resets:` block, NOT in `findings:`.
+> - **RESET**: a load-bearing premise about current system state is false. In the `resets:` block, not in `findings:`.
 > - CRITICAL: plan will fail mid-execution, leave a half-shipped feature (of **this plan's own** chunks — the window between sibling tracks landing is not half-shipped; nothing deploys on a merge, per `principles.md` § Sibling-plan co-delivery), or corrupt prod state.
 > - HIGH: significant correctness or rollout-safety risk.
 
@@ -742,13 +742,13 @@ The plan and brief are passed by *path*; agents Read them. The persona file is r
 
 ## Imagined-Implementer Dry Run
 
-Convergence-forces the plan into a state where it is *implementable as written*. Runs after Persona Prosecution by spawning one foreground Agent with `model: "sonnet"` (per `_review-common/principles.md` § Station model policy — it simulates the *execution-tier* implementer, so running it on the execution-tier model makes the simulation more faithful, not less). Output gates the `CLOSED` verdict.
+Convergence-forces the plan into a state where it is *implementable as written*. Runs after Persona Prosecution by spawning one foreground Agent with `model: "sonnet"` (per `_review-common/principles.md` § Station model policy). Output gates the `CLOSED` verdict.
 
 The premise: the engineering plan is a contract for an implementer who will read only this plan plus the brief and start writing a chunk plan from a cold start. If after reading those two documents the implementer has to make cross-chunk-wiring decisions herself, the engineering plan is incomplete. The chunk simulated is the **most contract-dense** unshipped one, not the next dep-free one — see the selection rule in the agent prompt for why.
 
 ### Agent prompt
 
-> You are simulating an implementer about to write the per-chunk plan for the chunk named by the selection rule below (the unshipped chunk binding the most cross-chunk contracts — **not** the next dep-free one). You have read **only** this engineering plan and its brief. You have NOT read prior reviews, decisions logs, or this conversation's history. You will not write the per-chunk plan now — only enumerate what the engineering plan provides and what it leaves you to decide yourself.
+> You are simulating an implementer about to write the per-chunk plan for the chunk named by the selection rule below (the unshipped chunk binding the most cross-chunk contracts — **not** the next dep-free one). You have read **only** this engineering plan and its brief. You have not read prior reviews, decisions logs, or this conversation's history. You will not write the per-chunk plan now — only enumerate what the engineering plan provides and what it leaves you to decide yourself.
 >
 > Read `features/<feature>/brief.md` and `<plan-root>/engineering-plan.md`.
 >
@@ -756,7 +756,7 @@ The premise: the engineering plan is a contract for an implementer who will read
 >
 > **Rotation across rounds — do not re-simulate a chunk that already cleared.** You are handed `{chunks_already_simulated}`: chunks simulated in earlier rounds that returned `implementable` and whose chunk-index row has not changed since. Exclude those and take the densest of what remains. Only when every chunk above the median contract count has been simulated-and-cleared do you fall back to re-simulating the densest. A single fixed selection rule would otherwise probe one chunk forever and leave every other chunk permanently unexamined, and that bites hardest on exactly the large plans where more than one chunk is independently risky.
 >
-> **Density, not dependency order, is the selection axis** — picking the next dep-free chunk systematically lands on the safest chunk in the plan. Dep-free chunks are foundations: small, isolated, carrying few cross-chunk contracts, so simulating one reliably returns `implementable` while the cross-chunk decisions that actually break parallel implementation sit in later, contract-dense chunks the simulation never opened. Selecting that way once cleared a plan on a single-value enum migration while two CRITICAL defects sat in gate machinery the simulation never read. Your purpose is gap detection, not chronological realism: a cold-read implementer can simulate any chunk, so simulate the one where an unbound contract would do the most damage.
+> **Density, not dependency order, is the selection axis** — picking the next dep-free chunk systematically lands on the safest chunk in the plan. Dep-free chunks are foundations: small, isolated, carrying few cross-chunk contracts, so simulating one reliably returns `implementable` while the cross-chunk decisions that actually break parallel implementation sit in later, contract-dense chunks the simulation never opened. Your purpose is gap detection, not chronological realism: a cold-read implementer can simulate any chunk, so simulate the one where an unbound contract would do the most damage.
 >
 > Imagine starting that chunk's per-chunk plan now, from a cold read.
 >
@@ -764,12 +764,12 @@ The premise: the engineering plan is a contract for an implementer who will read
 >
 > **List A — `needed_identifiers`**: every cross-chunk-shared identifier you would need to know to begin implementation. Includes column names, function names, file paths of shared modules, event names and payload shapes, feature-flag names, manual-gate verification mechanisms, transaction-write positions, predicate amendments to existing resolvers. For each identifier: (a) is it specified concretely in the engineering plan? (b) if not, can you infer it unambiguously from plan + brief alone? (c) if not, is it the kind of thing more than one chunk depends on getting right?
 >
-> **List B — `undecided_decisions`**: every cross-chunk-wiring decision you would have to make yourself because the plan does not make it. Each entry MUST satisfy two falsifiability tests, and you MUST attempt to write each test before filing — if you can't write either, the decision does not belong on this list:
+> **List B — `undecided_decisions`**: every cross-chunk-wiring decision you would have to make yourself because the plan does not make it. Each entry must satisfy two falsifiability tests, and you must attempt to write each test before filing — if you can't write either, the decision does not belong on this list:
 >
 >   - **`severity_test` (mandatory)**: a single concrete sentence describing a scenario where two chunk plans implementing this feature in *parallel* (without coordinating with each other) reach incompatible answers. Format: "If chunk `<slug-A>` implementer chooses `<answer-A>` and chunk `<slug-B>` implementer chooses `<answer-B>`, the resulting code breaks at `<specific surface>` because `<reason>`." If you can't name a parallel-implementation incompatibility, the decision is chunk-internal — do not file it here.
 >   - **`affected_chunks` ≥ 2** (mandatory): the decision must be needed by 2+ chunks. A decision affecting only one chunk is chunk-internal regardless of how it sounds.
 >
-> Items that fail either test are reported under `informational_decisions` (not List B) and do NOT produce IMPLEMENTABILITY_GAP findings. Be calibrated. A decision genuinely chunk-internal (test names, internal phase split, log line content, single-file function organization) does not go in any list. A decision the plan makes implicitly via cross-chunk contracts (column name written in one chunk's transaction tail and read by another chunk's resolver predicate, both named in the plan) is *made*, not undecided.
+> Items that fail either test are reported under `informational_decisions` (not List B) and do not produce IMPLEMENTABILITY_GAP findings. Be calibrated. A decision genuinely chunk-internal (test names, internal phase split, log line content, single-file function organization) does not go in any list. A decision the plan makes implicitly via cross-chunk contracts (column name written in one chunk's transaction tail and read by another chunk's resolver predicate, both named in the plan) is *made*, not undecided.
 >
 > **List C — `scope_reduction_candidates`**: any chunk where ≥3 entries on List A (`status: undecided`) AND/OR List B point at that chunk. The interpretation: rather than binding this many decisions, the user may prefer to *drop the chunk* and re-scope the feature to not require it. For each candidate: (a) chunk slug; (b) count of undecided items pointing here; (c) one-sentence "what the feature loses if this chunk is dropped" — phrased as a tradeoff, not advocacy.
 >
@@ -790,7 +790,7 @@ The premise: the engineering plan is a contract for an implementer who will read
 >
 > undecided_decisions:
 >   - decision: {one-sentence description}
->     affected_chunks: [{slug}, {slug}, ...]    # MUST have ≥2 entries
+>     affected_chunks: [{slug}, {slug}, ...]    # must have ≥2 entries
 >     severity_test: "If chunk {A} implementer chooses {X} and chunk {B} implementer chooses {Y}, the resulting code breaks at {surface} because {reason}."
 >     deferral_language: "{verbatim quote, or 'not addressed'}"
 >     why_cross_chunk: {one sentence}
@@ -810,18 +810,18 @@ The premise: the engineering plan is a contract for an implementer who will read
 > ```
 >
 > Verdict rules:
-> - `implementable` requires: `undecided_decisions` empty AND zero `needed_identifiers` with `status: undecided`. Items in `informational_decisions` do NOT block `implementable`.
+> - `implementable` requires: `undecided_decisions` empty AND zero `needed_identifiers` with `status: undecided`. Items in `informational_decisions` do not block `implementable`.
 > - `not_implementable` requires: at least one entry on `undecided_decisions` (which means it survived BOTH the `severity_test` and `affected_chunks ≥ 2` filters) OR at least one `needed_identifiers` with `status: undecided`.
 >
-> Be honest — surface gaps, don't perform completion theater. But also: if you cannot write a `severity_test` that names a real parallel-implementation incompatibility, do NOT file the decision as undecided just to look thorough. Honesty cuts both ways: false positives waste user rounds the same way false negatives ship broken plans.
+> Be honest — surface gaps, don't perform completion theater. But also: if you cannot write a `severity_test` that names a real parallel-implementation incompatibility, do not file the decision as undecided just to look thorough. Honesty cuts both ways: false positives waste user rounds the same way false negatives ship broken plans.
 
 ---
 
-## Structural Sweep (MANDATORY, UNSEEDED — runs even on a zero-finding round)
+## Structural Sweep (unseeded; runs even on a zero-finding round)
 
 Per `~/.claude/skills/_review-common/structural-sweep.md` — read it for the mechanism, agent template, merge, and state/verdict schema. This section fills the per-layer slots.
 
-**Why this stage exists at this layer.** Every other discovery path here is either mechanical claim-verification (Ground Truth) or judgment recall (personas). The Class Sweep multiplies the second — it is a finding-*expansion* pass, seeded from surviving findings, and explicitly barred from discovering a new class. So a defect class **no persona filed** is invisible to the whole pipeline, and no compliance check fires, because there was no seed to be incomplete about. This stage is the unseeded counterpart. It runs regardless of the round's finding count; a clean round is exactly when it earns its cost.
+**Why this stage exists at this layer.** Every other discovery path here is mechanical claim-verification (Ground Truth) or judgment recall (personas); the Class Sweep only expands seeds a persona already filed, so a defect class **no persona filed** is invisible to the whole pipeline. This stage is the unseeded counterpart, and it runs regardless of the round's finding count — a clean round is exactly when it earns its cost.
 
 **Universes to run at this layer:**
 
@@ -838,11 +838,11 @@ Per `~/.claude/skills/_review-common/structural-sweep.md` — read it for the me
 
 ---
 
-## Repo Reality Sweep (MANDATORY — runs even on a zero-finding round)
+## Repo Reality Sweep (runs even on a zero-finding round)
 
 Per `~/.claude/skills/_review-common/repo-reality-sweep.md` — read it for the mechanism, agent template, merge, and state/verdict schema. This section fills the per-layer slots.
 
-**Why this stage exists, and why it is not a Structural Sweep universe.** Every stage above enumerates its universe from **the artifact** — gate rows, chunk rows, Goals, declared contracts, section headings. Ground Truth reads code, but only to verify claims the plan already made. The defects that survive to implementation are the claims the plan **omits**, and silence is not falsifiable, so nothing fires. This stage enumerates from the **repository** instead. It is a sibling rather than a fourth universe because the Structural Sweep's carry-forward hashes artifact sections, which is the wrong key entirely for a universe whose inputs are source files — a plan verified against a since-changed incumbent is exactly this stage's target.
+**Why this stage exists, and why it is not a Structural Sweep universe.** Every stage above enumerates its universe from **the artifact**; Ground Truth reads code only to verify claims the plan already makes. The defects that survive are the claims the plan **omits** — silence isn't falsifiable, so nothing fires there. This stage enumerates from the **repository** instead, and is a sibling rather than a fourth Structural-Sweep universe because that sweep's carry-forward hashes artifact sections, the wrong key for a universe whose inputs are source files.
 
 **Universes to run at this layer** — one agent per selected chunk, carrying all three questions (they are answered by reading the same files; batching the reading does not loosen the questions):
 
@@ -860,7 +860,7 @@ Per `~/.claude/skills/_review-common/repo-reality-sweep.md` — read it for the 
 
 **Merge.** Every GAP becomes a same-round `REPO_PREMISE_GAP` finding at the swept severity, through the same retraction and authority order as any other. Universe-D gaps are usually director decisions — strengthen the use, narrow the population, or disclose the shortfall with the population sized — not auto-fixes.
 
-**Re-run the three questions on any fix this round applies.** A remedy is new design against the same codebase, and the specific failure is authoring a check the repo already implements next to what you just read. Before emitting a fix that adds a check, filter, or fallback: grep for an existing implementation and prefer importing it to redefining it. This is not hypothetical — in this stage's validation run the first proposed remedy for a Universe-D gap wrote off 47% of the affected population by stopping at two corroborating signals, while a third sat in an adjacent shipped helper one grep away.
+**Re-run the three questions on any fix this round applies.** A remedy is new design against the same codebase, and the specific failure is authoring a check the repo already implements next to what you just read. Before emitting a fix that adds a check, filter, or fallback: grep for an existing implementation and prefer importing it to redefining it.
 
 ---
 
@@ -874,7 +874,7 @@ Collect every `resets:` block from every Persona Prosecution agent. Group by pla
 
 #### `repo-state` subclass
 
-- **Two or more personas filed corroborating `repo-state` RESETs on the same span** → premise-inversion short-circuit. Stop. Output `NEEDS USER INPUT: premise inversion (repo-state)`. Do NOT apply any Persona Prosecution fixes. Surface every corroborated RESET verbatim. User re-scopes the plan body for affected sections and re-invokes.
+- **Two or more personas filed corroborating `repo-state` RESETs on the same span** → premise-inversion short-circuit. Stop. Output `NEEDS USER INPUT: premise inversion (repo-state)`. Do not apply any Persona Prosecution fixes. Surface every corroborated RESET verbatim. User re-scopes the plan body for affected sections and re-invokes.
 - **Single-persona `repo-state` RESET (no corroboration)** → reclassify as CRITICAL HARD `UNCORROBORATED_RESET` blocker. Note in verdict.
 
 #### `brief-environment` subclass
@@ -889,7 +889,7 @@ This subclass has a lower corroboration bar because the second corroborating "vo
 
 Proceed.
 
-The corroboration gates exist because premise interrogation is a single-persona cognitive mode prone to false positives. The asymmetric bar for `brief-environment` reflects that load-bearing operating-environment facts ARE typically encoded in `CLAUDE.md` / project memory — those files are the project's already-converged second voice. The asymmetric bar for `repo-state` requires two independent personas because no single committed file is authoritative on dynamic system behavior.
+The corroboration gates exist because premise interrogation is single-persona and prone to false positives; the lower `brief-environment` bar reflects that `CLAUDE.md` / project memory is already the project's converged second voice, while `repo-state` has no single authoritative file to play that role.
 
 If short-circuit fires, stop here.
 
@@ -898,6 +898,8 @@ If short-circuit fires, stop here.
 Already done at end of Ground Truth. Confirm file matches.
 
 ### Filter Against Round-Memory Tags (round_number > 1 only)
+
+**Settled-section bar and round ceiling (before critical-pair filtering).** Apply `_review-common/round-memory.md` § Settled-section bar to every finding, then § Round ceiling when `round_number >= ROUND_CEILING`. Record each retraction and each ceiling diversion in the verdict's retractions block with the rule that fired.
 
 Apply BEFORE critical-pair filtering. Findings carry two tags from Persona Prosecution:
 
@@ -924,8 +926,8 @@ From `imagined_implementer_report`:
 
 - Every `undecided_decisions` entry (which now requires `severity_test` AND `affected_chunks ≥ 2` to land here) → `[HARD: cross-chunk decision undecided]`, blocker class `IMPLEMENTABILITY_GAP`. Severity HIGH. Include the `severity_test` quote in the verdict rendering — it's the persona's own falsifiability statement.
 - Every `needed_identifiers` entry with `status: undecided` → `[HARD: cross-chunk identifier missing]`, blocker class `IMPLEMENTABILITY_GAP`. Severity HIGH.
-- `informational_decisions` entries → no finding. Surface counts in the verdict diagnostic line for visibility but do NOT translate to blockers.
-- `scope_reduction_candidates` → render as a separate `### Scope Reduction Candidates` block in the verdict output (see template below). NOT a blocker; this is a *lever* surfaced for the user. The user decides whether to drop the chunk (and re-invoke with a slimmer plan) or bind the decisions.
+- `informational_decisions` entries → no finding. Surface counts in the verdict diagnostic line for visibility but do not translate to blockers.
+- `scope_reduction_candidates` → render as a separate `### Scope Reduction Candidates` block in the verdict output (see template below). not a blocker; this is a *lever* surfaced for the user. The user decides whether to drop the chunk (and re-invoke with a slimmer plan) or bind the decisions.
 
 Deduplicate against Decision-Closure Audit findings by topic (same cross-chunk surface, same section). Where a finding appears in both, attribute to Decision-Closure Audit (earliest source) and merge implementability evidence.
 
@@ -957,13 +959,13 @@ Deduplicate findings across personas (merge, attribute to all). Group by target 
 
 **Amendment routing (runs before any `BRIEF_AMENDMENT_NEEDED` is filed).** Ask where the contradiction actually originates. A defect genuinely the brief's own — a Goal it under-specifies, a Non-goal it should carry, an environmental claim it invented — keeps `BRIEF_AMENDMENT_NEEDED`. A contradiction originating **upstream of the brief** — in the parent spec's `## Decomposition` (a seam, a Coverage assignment, a scope stub) or in the spec's prose — files `SPEC_AMENDMENT_NEEDED` routed to `/spec-author` instead, naming the spec section that owes the change. Amending the brief in that case papers over the layer that actually owes it, and the next brief cut from the same spec inherits the same contradiction. Route **one layer at a time**: never escalate past the spec, because a contradiction rooted in a vision-layer rule reaches `vision.md` through the spec machinery (`/spec-author` files `VISION_AMENDMENT_NEEDED`), never from this review. With no parent spec resolved, routing is a no-op and every amendment is the brief's.
 
-`IMPLEMENTABILITY_GAP` findings are NOT auto-fixable. The decision requires user judgment about which mechanism to bind to. Carry forward to verdict; they gate `CLOSED` but do not gate `APPROVED`.
+`IMPLEMENTABILITY_GAP` findings are not auto-fixable. The decision requires user judgment about which mechanism to bind to. Carry forward to verdict; they gate `CLOSED` but do not gate `APPROVED`.
 
 ### Post-fix premise verification
 
 Per `~/.claude/skills/_review-common/orchestrator.md` § Post-fix premise verification, across the engineering plan, the brief, and `decisions.md`. Use the `section_diff_report` (sections marked `modified` or `added`) as the starting set, then narrow to lines this round's fixes actually wrote.
 
-This layer's claims are behavioral and structural: "the resolver returns X under condition Y", "chunk N writes only to files matching `<glob>`", "this column is NOT NULL", "matches the existing pattern in `<file>`". Distinct from Ground Truth's path-existence checks — this verifies that *behavior at those paths matches the claim*. Render each falsified claim as:
+This layer's claims are behavioral and structural: "the resolver returns X under condition Y", "chunk N writes only to files matching `<glob>`", "this column is not NULL", "matches the existing pattern in `<file>`". Distinct from Ground Truth's path-existence checks — this verifies that *behavior at those paths matches the claim*. Render each falsified claim as:
 
 ```
 [FIX_INTRODUCED_PREMISE_INVERSION] {plan_section}: orchestrator-applied fix asserts "{verbatim claim}". Verification: {what was run}. Actual: "{verbatim contradicting evidence}". Working tree left dirty.
@@ -990,7 +992,7 @@ See `~/.claude/skills/_review-common/blocker-classes.md`. Active for engineering
 **Priority 1 — Decisions logs (durable record), class-aware.** `Read` `features/<feature>/decisions.md` if it exists, **and the parent spec's decisions logs alongside it** — `specs/<slug>/decisions.md` and the shared `specs/decisions.md`, nearest first (Ground Truth's Spec-log consultation already loaded them). The retraction logic is split by finding class per `_review-common/principles.md` § Cross-artifact authority order, and findings split across the logs by subject the same way the logs themselves do: a finding about cross-chunk wiring inside this feature is matched against the feature's log; a **boundary finding** — which brief owns a unit, where a seam falls, which side of one a chunk belongs on — is matched against the spec's, because that is where a boundary call is bound. A finding that would re-cut a boundary an Active bound entry there fixes is dropped exactly as a feature-scoped finding is dropped against the feature log; where it survives as substance, it escalates as `OPEN_QUESTION` for `/spec-author` rather than being applied here. This skill never writes the spec's logs.
 
 **Class-A exemption (mandatory, runs first).** Classify each surviving finding's class before applying retraction:
-- Finding's `evidence` field contains a verbatim quote from `brief.md` § Goals / Non-goals / User-facing changes, OR the finding's class is `BRIEF_NONGOAL_TRESPASS` / `BRIEF_GOAL_UNDELIVERED` / `SURFACE_PARITY_GAP` (filed by Stage 1.5 Brief-conformance audit) / `GOAL_VERIFICATION_GAP` (filed by the Ground-Truth Goal-verification audit) → **Class A**. **Skip Priority 1 retraction entirely.** Class A findings are NEVER dropped by decisions-log carry-forward, even when the contradicting evidence is itself a bound `decisions.md` entry. The class-A exemption is the whole point of Stage 1.5; without it, the accumulation pattern (bound decisions trespassing brief Non-goals across rounds) resumes.
+- Finding's `evidence` field contains a verbatim quote from `brief.md` § Goals / Non-goals / User-facing changes, OR the finding's class is `BRIEF_NONGOAL_TRESPASS` / `BRIEF_GOAL_UNDELIVERED` / `SURFACE_PARITY_GAP` (filed by Stage 1.5 Brief-conformance audit) / `GOAL_VERIFICATION_GAP` (filed by the Ground-Truth Goal-verification audit) → **Class A**. **Skip Priority 1 retraction entirely.** Class A findings are never dropped by decisions-log carry-forward, even when the contradicting evidence is itself a bound `decisions.md` entry. The class-A exemption is the whole point of Stage 1.5; without it, the accumulation pattern (bound decisions trespassing brief Non-goals across rounds) resumes.
 - Finding cites a cross-chunk identifier (file path, schema column, module ownership, transaction boundary) → **Class B**. Proceed with Priority 1 retraction below.
 - Finding cites a chunk-internal target only → **Class C**. Proceed with Priority 1 retraction below.
 - Ambiguous (cites both brief Non-goal AND wiring identifier) → **Class A** (stricter wins). Skip retraction.
@@ -1122,35 +1124,35 @@ When 2+ personas run, also output:
 
 ## Hard rules
 
-- **Status-frontmatter check is mandatory and runs first.** An engineering plan with frontmatter `Status: needs-user-input` is mid-cycle authoring state (the partial draft was written by `/engineering-plan-author`'s NEEDS_USER_INPUT path with a `## Pending blockers` section appended); skill refuses to run against it. The same check applies to the upstream brief — a `Status: needs-user-input` brief means the engineering plan is descended from an unstable source and cannot be reviewed cleanly. Both checks are deterministic and run before the Structural Lint Gate.
+- **Status-frontmatter check is mandatory and runs first** — on the plan and the upstream brief, before the Structural Lint Gate (see § Status-frontmatter check above).
 - **Ground Truth phase is mandatory.** Persona agents reading the plan without the audit will re-prosecute facts.
-- **Round Memory pass is mandatory.** Skipping it disables the plan-growth gate and section-diff gate, and the review thrashes — each round re-prosecutes the remediation the last round produced. State file lives at `~/.claude/cache/review-state/<feature>[__<track>]__engineering-plan.json` (NOT in the project repo).
+- **Round Memory pass is mandatory** — skipping it disables the plan-growth and section-diff gates, and the review thrashes round over round (state file location: see § State file above).
 - **Decision-Closure Audit is mandatory, including the prior-classification consistency check.** Skipping the consistency check lets the same decision flip between `cross-chunk-wiring` and `chunk-internal` across rounds, forcing the user to add then delete the same binding.
-- **The Decomposition trace is mandatory whenever the parent spec carries `## Decomposition`.** No chunk implements surface the Coverage table gives a sibling brief or excludes by a named seam, and a boundary-adjacent chunk is placed by that seam's split-line predicate. It is the one check that catches a plan quietly annexing a neighbouring brief's scope, because annexation passes every other stage — the chunk traces to a real brief Goal, the annexed brief still traces its own, and both artifacts review clean. No parent spec, or a spec with no decomposition, records `Decomposition trace: N/A — no decomposition resolved`; that skip is the legacy path, not a shortcut.
-- **The parent spec's decisions logs are consulted alongside the feature's own** — `specs/<slug>/decisions.md` and the shared `specs/decisions.md`, nearest first — at the Decision-Closure Audit's Spec-log consultation and again at Priority-1 carry-forward. Bound decisions are transitive: an Active `Status: bound` boundary or seam call there binds this plan and is never re-litigated at this layer. A chunk placement contradicting one escalates as `OPEN_QUESTION` for `/spec-author`; a fix that would move a bound boundary is `FIX_INTRODUCED_PREMISE_INVERSION` unless the director re-cut upstream first. Boundary-binding is gated on the parent spec carrying `## Decomposition` — a spec that draws no boundaries has none to bind, and nothing beside it is a parent-spec log here. This skill never writes those logs.
-- **Amendments route one layer at a time.** Before filing `BRIEF_AMENDMENT_NEEDED`, ask whether the contradiction originates upstream of the brief — in the spec's `## Decomposition` or its prose — and file `SPEC_AMENDMENT_NEEDED` routed to `/spec-author` when it does. The brief class is reserved for defects genuinely the brief's own. Never escalate past the spec: a vision-layer contradiction reaches `vision.md` through the spec machinery, not from this review.
+- **The Decomposition trace is mandatory whenever the parent spec carries `## Decomposition`** (see § Decomposition trace above) — it is the one check that catches a plan quietly annexing a neighbouring brief's scope, since annexation passes every other stage. No parent spec, or none carrying a decomposition, records `Decomposition trace: N/A — no decomposition resolved`.
+- **The parent spec's decisions logs bind here alongside the feature's own** — see § Spec-log consultation and § Priority 1 above for which logs, in what order, and the escalation paths (`OPEN_QUESTION` for a contradicted bound entry; `FIX_INTRODUCED_PREMISE_INVERSION` for a fix that would move one). This skill never writes those logs.
+- **Amendments route one layer at a time** (see § Amendment routing above) — never escalate past the spec; a vision-layer contradiction reaches `vision.md` through the spec machinery, not from this review.
 - **Persona Prosecution agents return fix lists; never edit files.** All edits applied by orchestrator.
-- **Premise interrogation pass is mandatory.** Both the repo-state and brief-environment sub-passes MUST run. A persona producing zero RESETs must explicitly state `premise_interrogation: passed` (covering both sub-passes). Skipping the brief-environment sub-pass is a workflow bug — it lets brief premises that contradict project memory poison every downstream chunk.
+- **Premise interrogation pass is mandatory** — both the repo-state and brief-environment sub-passes must run (see above); a persona producing zero RESETs states `premise_interrogation: passed`. Skipping the brief-environment sub-pass lets brief premises that contradict project memory poison every downstream chunk.
 - **Imagined-Implementer Dry Run is mandatory.** Skipping removes the convergence forcing-function and lets `IMPLEMENTABILITY_GAP`s slip through.
 - **RESET corroboration gate.** Single-persona RESET reclassified to CRITICAL HARD, not auto-escalated. Two-of-three on the same span is the only short-circuit signal.
 - **Orchestrator applies critical-pair policies before applying fixes.** Findings contradicting a policy are retracted, not relitigated.
-- **Never** mark CLOSED while any blocker class (`BRIEF_NONGOAL_TRESPASS`, `BRIEF_GOAL_UNDELIVERED`, `SURFACE_PARITY_GAP`, `GOAL_VERIFICATION_GAP`, `BRIEF_AMENDMENT_NEEDED`, `SPEC_AMENDMENT_NEEDED`, `STRUCTURAL_LINT_FAILED`, `CHUNK_SURFACE_EXCESS`, `FEATURE_SURFACE_EXCESS`, `FEATURE_NONCONVERGENCE`, `AUTHOR_GATE_DRIFT`, `STABLE_DISAGREEMENT`, `OPEN_QUESTION`, `IMPLEMENTABILITY_GAP`, `UNCORROBORATED_RESET`, `FIX_INTRODUCED_PREMISE_INVERSION`, `REPO_PREMISE_GAP`, `REPO_STATE_DRIFT`) is non-empty. This is the registry's Engineering-plan-review gate (`~/.claude/skills/_review-common/blocker-classes.md` § Verdict gates) stated locally; the two lists are the same list.
+- **Never** mark CLOSED while any blocker class the registry's Engineering-plan-review CLOSED gate lists is non-empty (`~/.claude/skills/_review-common/blocker-classes.md` § Verdict gates).
 - **Never** mark APPROVED while a non-`IMPLEMENTABILITY_GAP` blocker is present (including `BRIEF_NONGOAL_TRESPASS` / `BRIEF_GOAL_UNDELIVERED` / `SURFACE_PARITY_GAP` — Class A blockers fail APPROVED as well as CLOSED, because a plan that trespasses the brief or delivers a Goal over a subset of its domain is not shape-correct).
 - **APPROVED does not unblock per-chunk plan writing.** Only CLOSED does. Communicate clearly.
 - **Never** edit the brief just to make a chunk fit. That's `BRIEF_AMENDMENT_NEEDED` — or `SPEC_AMENDMENT_NEEDED` when the routing step finds the contradiction originates upstream of the brief. Never edit the parent spec, its `## Decomposition`, or its decisions logs in either case.
 - **Never** weaken the plan to resolve a finding. That's `OPEN_QUESTION`.
 - **Never** auto-fix an `IMPLEMENTABILITY_GAP`. The decision requires user judgment.
 - **Orchestrator verifies its own edits.** Post-fix premise verification runs after Consolidate Non-Conflicting Fixes, before Classify Remaining Findings. Skipping it allows the orchestrator's own prose-rewrite fixes to introduce premise inversions that cascade into the next round.
-- **Class Sweep is mandatory** whenever a surviving finding declares `class_notion: recurring_category` (or a `propagated_identity` with a >1 peer-set). It runs as an orchestrator sub-pass after the RESET short-circuit gate and the finding-thinning filters, before Consolidate: one sweep agent per distinct such category walks the peer-set (chunk rows / Goals / Non-goals / closure rows / sibling tracks) and promotes every sibling to a same-round finding, routed through the critical-pair filter. Per `~/.claude/skills/_review-common/class-sweep.md`. Closes a defect class in the round it was found instead of leaking one sibling per round. Skipped only when zero sweep-eligible categories exist or a RESET short-circuit already fired. **Each sweep agent must perform the Method-step-1 peer-set challenge** — restate the class as its bare invariant and widen the handed peer-set to that invariant's widest applicable set before walking. A faithfully-walked *narrow* peer-set reports clean while leaving the class open, and that failure is invisible in the instance counts.
-- **Structural Sweep is mandatory and is NOT contingent on the round producing findings.** Per `~/.claude/skills/_review-common/structural-sweep.md`: one unseeded agent per applicable universe (Universe L — every gate × every condition, is every failing state exitable; Universe P — every destructive path × every protection the plan itself requires), run over both plans under the tracked layout. It exists because the Class Sweep is seeded and therefore structurally blind to a class no persona filed — the pipeline's only unseeded exhaustive pass otherwise covers brief Goals alone. A round with zero persona findings still runs it; a verdict reporting no structural sweep on a gated plan is incomplete no matter how clean the rest of the round looked. Skipped per-universe only on the stated skip rule, and every skip records its reason.
+- **Class Sweep is mandatory** whenever a surviving finding declares `class_notion: recurring_category` (or a `propagated_identity` with a >1 peer-set) — see § Class Sweep above for timing and peer-set definition (`~/.claude/skills/_review-common/class-sweep.md`). Skipped only when zero sweep-eligible categories exist or a RESET short-circuit already fired. **Each sweep agent must perform the Method-step-1 peer-set challenge** — widen the handed peer-set to the class's bare invariant before walking; a faithfully-walked but narrow peer-set reports clean while leaving the class open.
+- **Structural Sweep is mandatory and does not depend on the round producing findings** (see § Structural Sweep above; `~/.claude/skills/_review-common/structural-sweep.md`) — it is the pipeline's only unseeded pass, so it is what catches a class no persona filed. Skipped only per the stated skip rule, with every skip recording its reason.
 - **Same-round focused re-prosecution is mandatory** when ANY of: orchestrator engineering-plan fix count > 0, cross-file fix count (brief / decisions log) > 0, premise verification falsified-claim count > 0. Skipping it lets persona-class defects in orchestrator-rewritten prose bake in and surface as fresh blockers next round. Bounded: exactly one re-pass on the diff hunks Stage 3 wrote.
-- **The Remediation-completeness pass is mandatory on every `round_number > 1`**, and covers what the two verification stages above structurally cannot: post-fix premise verification and the same-round re-pass both scope to the orchestrator's *own* edits, while the majority of text entering a round is remediation the **user** wrote between rounds to clear the last verdict's blockers. Every prior blocker gets all three questions — closed, swept into every coupled site, arbitration recorded in `decisions.md` — with no sampling. The swept question carries the yield: a remediation that adds a terminal action, a chunk, a marker, or a gate changes the size of sets that other sections state as fixed counts and that other tables enumerate as complete, and landing it only in its motivating section is the dominant defect shape at this layer. Skipping the pass makes a `NEEDS USER INPUT` → re-invoke cycle non-convergent by construction: each round's fix silently seeds the next round's findings, and the blocker count stops falling for reasons no stage attributes.
-- **Carry-forward consultation is mandatory and uses two priorities in order.** Priority 1: consult `features/<feature>/decisions.md` for findings contradicting bound entries — and the parent spec's decisions logs (`specs/<slug>/decisions.md` and `specs/decisions.md`, nearest first) for boundary findings, which is where a boundary call is bound — dropping them with citation. Priority 2: consult `recently_resolved_blockers` for ephemeral round-cache matches — downgrade to `OPEN_QUESTION` unless `current_reclassification_justification` is filed. Authority order: `decisions.md` > `engineering-plan.md` > prior round's verdict text.
-- **Compliance self-check.** Before emitting the verdict, confirm: (1) post-fix premise verification ran with non-empty stats; (2) same-round re-prosecution ran when any of the three triggering conditions held, and recorded re-pass agent counts; (3) Priority 1 carry-forward (decisions.md) fired when the file exists, even on round 1; (4) Priority 2 carry-forward fired when `recently_resolved_blockers` had matching entries; (5) if state was reconstructed from `decisions.md`, the verdict's State source line reflects it; (6) **Stage 1.5 Brief-conformance audit ran in full** — the Brief-conformance Prosecutor was spawned AND one Scope-fidelity Adversary was spawned per at-risk Goal (`brief_conformance_report.scope_adversaries_spawned` equals the length of `goals_at_risk`, and every at-risk Goal — domain-quantified or authoritative-signal — is in `goals_at_risk` or justified in `goals_skipped_not_at_risk`); `brief_conformance_report` is non-empty in Stage 3 input; and any filed `BRIEF_NONGOAL_TRESPASS` / `BRIEF_GOAL_UNDELIVERED` / `SURFACE_PARITY_GAP` findings appear in the verdict. If no adversary was spawned but at-risk Goals exist, the audit is incomplete — re-run Stage 1.5's step (b) before posting; (7) **Class-A exemption fired correctly** — if `brief_conformance_report.findings_high_hard > 0` AND `decisions_md_consultation.class_A_exempt < findings_high_hard`, some Class A findings were dropped by carry-forward; re-classify and restore them before posting; (8) **Class Sweep ran for every recurring category** — `class_sweep.sweep_agents_spawned` equals the count of distinct sweep-eligible (non-singleton) seed categories after grouping, every spawned agent recorded a `peer_set_size` and non-empty `swept_clean` (instances with empty `swept_clean` on a multi-member peer-set = the set was not walked; re-run that agent), and every surviving sibling appears in the consolidated fix set or a blocker. A round with `class_notion: recurring_category` seeds but `sweep_agents_spawned: 0` skipped the stage — run it before posting; (9) **Goal-verification audit ran** — `audit_report.goal_verification` is populated: the acceptance chunk was confirmed present + DAG-sink, `goals_with_proof == goals_total`, `non_goals_classified == non_goals_total`, and any `GOAL_VERIFICATION_GAP` filed appears in the verdict and was NOT dropped by carry-forward (it is Class A). A verdict with `goal_verification` absent skipped the audit — run it before posting; (10) **Structural Sweep ran every applicable universe** — `structural_sweep.ran` is true whenever the plan has a qualifying universe, `universes_run` plus `universes_skipped` accounts for every universe this layer declares with a reason per skip, each universe recorded `members_enumerated` and a non-empty `cells` list, and every GAP appears in the consolidated fix set or a blocker. **This check is independent of the round's finding count** — a zero-finding round that skipped the stage is non-compliant, which is precisely the case the stage exists for; (11) **Repo Reality Sweep ran** — `repo_reality_sweep.ran` is true whenever the plan has chunks; `chunks_swept` + `chunks_deferred` + `chunks_inherited_clean` accounts for every chunk across both plans under the tracked layout, with a reason per deferral and a `from_round` per inheritance; every swept chunk records a non-empty `incumbent_files_read` and an `enumeration_query` per universe (a universe with no query was not run, whatever its cells say); every `inherited_clean` chunk has stored `incumbent_files_blob_shas` that still match HEAD; and every GAP appears in the consolidated fix set or a `REPO_PREMISE_GAP` blocker. **Independent of the round's finding count** — a clean round that skipped this stage is non-compliant, which is the case it exists for; (12) **every Class-Sweep agent performed the peer-set challenge** — each category recorded a `bare_invariant`, both `peer_set_handed` and `peer_set_walked`, and an explicit `peer_set_widened` flag with a justification when true. A `peer_set_walked` copied from `peer_set_handed` with no evidence the supertype question was asked did not run Method step 1; re-run that agent; (13) **Remediation-completeness ran on every prior blocker** — on `round_number > 1`, `remediation_completeness` has one entry per entry in the prior round's `prior_blockers`, each with a non-empty `coupled_sites_checked` and an explicit `decisions_entry` (a heading, or `none` with its class). An entry with `closed: yes` and an empty `coupled_sites_checked` answered only the first of three questions; re-run it. Any `REMEDIATION_INCOMPLETE` / `DECISIONS_PROVENANCE_GAP` filed must appear in the verdict — neither is retractable by Priority-2 carry-forward, since both are assertions *about* the carry-forward record rather than findings subject to it; (14) **the spec layer was engaged or explicitly recorded as N/A** — `audit_report.parent_spec` is populated with the resolution outcome, `decomposition_trace` is either a completed trace over every chunk row or `N/A` with its reason (no header / header names a missing file / spec carries no `## Decomposition` / no Coverage row for this slug), the Spec-log consultation recorded its bound-entry count across both spec logs or its no-op reason, and every annexation, seam-placement, and boundary-placement finding appears in the verdict as `OPEN_QUESTION` or `SPEC_AMENDMENT_NEEDED` rather than having been auto-applied in either direction. A verdict silent on `parent_spec` did not run the resolution — run it before posting.
+- **The Remediation-completeness pass is mandatory on every `round_number > 1`** (see § Remediation-completeness pass above) — it is the only check covering user-written remediation between rounds, which post-fix verification and the same-round re-pass structurally cannot see. Skipping it makes a `NEEDS USER INPUT` → re-invoke cycle non-convergent by construction: each round's fix silently seeds the next round's findings.
+- **Carry-forward consultation is mandatory and uses two priorities in order** — Priority 1 (`decisions.md`, including the parent spec's logs) then Priority 2 (`recently_resolved_blockers`); see §§ above for the class-aware retraction detail. Authority order: `decisions.md` > `engineering-plan.md` > prior round's verdict text.
+- **Compliance self-check.** Before emitting the verdict, confirm: (1) post-fix premise verification ran with non-empty stats; (2) same-round re-prosecution ran when any of the three triggering conditions held, and recorded re-pass agent counts; (3) Priority 1 carry-forward (decisions.md) fired when the file exists, even on round 1; (4) Priority 2 carry-forward fired when `recently_resolved_blockers` had matching entries; (5) if state was reconstructed from `decisions.md`, the verdict's State source line reflects it; (6) **Stage 1.5 Brief-conformance audit ran in full** — the Brief-conformance Prosecutor was spawned AND one Scope-fidelity Adversary was spawned per at-risk Goal (`brief_conformance_report.scope_adversaries_spawned` equals the length of `goals_at_risk`, and every at-risk Goal — domain-quantified or authoritative-signal — is in `goals_at_risk` or justified in `goals_skipped_not_at_risk`); `brief_conformance_report` is non-empty in Stage 3 input; and any filed `BRIEF_NONGOAL_TRESPASS` / `BRIEF_GOAL_UNDELIVERED` / `SURFACE_PARITY_GAP` findings appear in the verdict. If no adversary was spawned but at-risk Goals exist, the audit is incomplete — re-run Stage 1.5's step (b) before posting; (7) **Class-A exemption fired correctly** — if `brief_conformance_report.findings_high_hard > 0` AND `decisions_md_consultation.class_A_exempt < findings_high_hard`, some Class A findings were dropped by carry-forward; re-classify and restore them before posting; (8) **Class Sweep ran for every recurring category** — `class_sweep.sweep_agents_spawned` equals the count of distinct sweep-eligible (non-singleton) seed categories after grouping, every spawned agent recorded a `peer_set_size` and non-empty `swept_clean` (instances with empty `swept_clean` on a multi-member peer-set = the set was not walked; re-run that agent), and every surviving sibling appears in the consolidated fix set or a blocker. A round with `class_notion: recurring_category` seeds but `sweep_agents_spawned: 0` skipped the stage — run it before posting; (9) **Goal-verification audit ran** — `audit_report.goal_verification` is populated: the acceptance chunk was confirmed present + DAG-sink, `goals_with_proof == goals_total`, `non_goals_classified == non_goals_total`, and any `GOAL_VERIFICATION_GAP` filed appears in the verdict and was not dropped by carry-forward (it is Class A). A verdict with `goal_verification` absent skipped the audit — run it before posting; (10) **Structural Sweep ran every applicable universe** — `structural_sweep.ran` is true whenever the plan has a qualifying universe, `universes_run` plus `universes_skipped` accounts for every universe this layer declares with a reason per skip, each universe recorded `members_enumerated` and a non-empty `cells` list, and every GAP appears in the consolidated fix set or a blocker. **Independent of the round's finding count** (a zero-finding round that skips it is non-compliant — see § Structural Sweep above); (11) **Repo Reality Sweep ran** — `repo_reality_sweep.ran` is true whenever the plan has chunks; `chunks_swept` + `chunks_deferred` + `chunks_inherited_clean` accounts for every chunk across both plans under the tracked layout, with a reason per deferral and a `from_round` per inheritance; every swept chunk records a non-empty `incumbent_files_read` and an `enumeration_query` per universe (a universe with no query was not run, whatever its cells say); every `inherited_clean` chunk has stored `incumbent_files_blob_shas` that still match HEAD; and every GAP appears in the consolidated fix set or a `REPO_PREMISE_GAP` blocker. **Independent of the round's finding count**; (12) **every Class-Sweep agent performed the peer-set challenge** — each category recorded a `bare_invariant`, both `peer_set_handed` and `peer_set_walked`, and an explicit `peer_set_widened` flag with a justification when true. A `peer_set_walked` copied from `peer_set_handed` with no evidence the supertype question was asked did not run Method step 1; re-run that agent; (13) **Remediation-completeness ran on every prior blocker** — on `round_number > 1`, `remediation_completeness` has one entry per entry in the prior round's `prior_blockers`, each with a non-empty `coupled_sites_checked` and an explicit `decisions_entry` (a heading, or `none` with its class). An entry with `closed: yes` and an empty `coupled_sites_checked` answered only the first of three questions; re-run it. Any `REMEDIATION_INCOMPLETE` / `DECISIONS_PROVENANCE_GAP` filed must appear in the verdict — neither is retractable by Priority-2 carry-forward, since both are assertions *about* the carry-forward record rather than findings subject to it; (14) **the spec layer was engaged or explicitly recorded as N/A** — `audit_report.parent_spec` is populated with the resolution outcome, `decomposition_trace` is either a completed trace over every chunk row or `N/A` with its reason (no header / header names a missing file / spec carries no `## Decomposition` / no Coverage row for this slug), the Spec-log consultation recorded its bound-entry count across both spec logs or its no-op reason, and every annexation, seam-placement, and boundary-placement finding appears in the verdict as `OPEN_QUESTION` or `SPEC_AMENDMENT_NEEDED` rather than having been auto-applied in either direction. A verdict silent on `parent_spec` did not run the resolution — run it before posting.
 - **Always** quote verbatim from plan, brief, repo, or audit_report when justifying a finding.
 - **Always** label remaining findings with their blocker class.
 - **No re-review loop within a single invocation.** Escalate; let the user re-invoke.
-- **Do not re-run `/engineering-plan-author` to clear a completed review.** When the verdict is `NEEDS USER INPUT` (or `APPROVED` with open cross-chunk decisions), the next step is targeted edits that clear the listed blockers / bind the open decisions, then re-invoking `/engineering-plan-review-v2` (optionally triaged through `/explain-blockers` or `/solve-blockers`). Re-running `/engineering-plan-author` re-enters the full authoring pipeline over the whole engineering plan — wrong tool for clearing ordinary blockers (`OPEN_QUESTION`, `STABLE_DISAGREEMENT`, `IMPLEMENTABILITY_GAP`, `BRIEF_AMENDMENT_NEEDED`, and the like). Re-run the author skill only in two cases: the mid-cycle `Status: needs-user-input` refuse path (the artifact is already a partial draft and the author resumes it in warm mode); or the rare case where the plan is fundamentally broken and must be re-authored wholesale (ask in plain language). The author-gate blockers (`AUTHOR_GATE_DRIFT`, `CONCERN_GATE_FAILED`) are NOT re-author cases — the reviewer already recomputes those gates, so they are cleared by the same targeted agent edits as every other blocker (decompose / rewrite the row / cite an arbitration) plus reconciling the stale author-state field. Re-running the author to clear them desyncs the in-flight review state (`section_hashes`, `round_number`, blocker carry-forward) for no benefit.
+- **Do not re-run `/engineering-plan-author` to clear a completed review.** When the verdict is `NEEDS USER INPUT` (or `APPROVED` with open cross-chunk decisions), the next step is targeted edits that clear the listed blockers / bind the open decisions, then re-invoking `/engineering-plan-review-v2` (optionally triaged through `/explain-blockers` or `/solve-blockers`). Re-running `/engineering-plan-author` re-enters the full authoring pipeline over the whole engineering plan — wrong tool for clearing ordinary blockers (`OPEN_QUESTION`, `STABLE_DISAGREEMENT`, `IMPLEMENTABILITY_GAP`, `BRIEF_AMENDMENT_NEEDED`, and the like). Re-run the author skill only in two cases: the mid-cycle `Status: needs-user-input` refuse path (the artifact is already a partial draft and the author resumes it in warm mode); or the rare case where the plan is fundamentally broken and must be re-authored wholesale (ask in plain language). The author-gate blockers (`AUTHOR_GATE_DRIFT`, `CONCERN_GATE_FAILED`) are not re-author cases either — clear them the same way as any other blocker, plus reconciling the stale author-state field (`~/.claude/skills/_review-common/blocker-classes.md` § Artifact-gate classes).
 
 ## Compliance self-check (before rendering verdict)
 
@@ -1161,10 +1163,10 @@ Run the checklist in `~/.claude/skills/_review-common/orchestrator.md` § Compli
 - **No brief found** at `features/<feature>/brief.md` → CRITICAL. Engineering plan cannot exist without a brief; stop and escalate.
 - **Plan in old monolithic format** (e.g., `context/plans/049_*.md`) → confirm with user whether to review-and-port or stop. This skill assumes the new structure.
 - **Brief and plan disagree on a Goal** → run the amendment routing first. The brief is canonical, so a disagreement the brief itself owns is `BRIEF_AMENDMENT_NEEDED` and the user signs off on the amendment or the plan changes. A disagreement whose root is upstream — the Goal traces to a spec unit the Coverage table gives a sibling brief, or the spec's prose contradicts what the Goal commits — is `SPEC_AMENDMENT_NEEDED` routed to `/spec-author`.
-- **Brief carries no `**Spec:**` header** → no parent spec resolves. Record `parent_spec: none`, skip the Decomposition trace and the Spec-log consultation, and prosecute the plan against its brief and the repo alone — no other stage changes. Not a finding here: the header is the brief's claim and `/brief-review-v2`'s Stage 0 decides whether one is owed.
-- **`**Spec:**` header names a file that is not on disk** → `[HARD]` against the brief, filed as `OPEN_QUESTION` (HIGH), `parent_spec: named but missing — <path>`, spec-layer checks record `N/A`, and the review proceeds. Every spec-layer trace anchors on that path, so a header pointing at nothing is the one brief claim this review cannot recover from — and it is a finding where a missing header is silent.
-- **Parent spec resolves but carries no `## Decomposition`** → `Decomposition trace: N/A — no decomposition resolved`, the same condition the author sidecar records as `decomposition_stub: absent`. Boundary-binding is gated on the decomposition, so the Spec-log consultation is a recorded no-op too: a spec that draws no boundaries has none to bind.
-- **Parent spec's Coverage table has no row for this brief's slug** → do not fall back to tracing chunks against the whole spec. The slug is the feature directory name under `features/`, matching the brief's row in the spec's Briefs table, so a Briefs-table row matching no feature directory (or a feature directory matching no row) is the mismatch to name. Record `decomposition_trace: no row for <slug>`, short-circuit the trace, and file exactly one `OPEN_QUESTION` naming the missing row — never one per chunk. Either the brief names the wrong parent or the spec's decomposition never cut this brief, and both are answered upstream.
+- **Brief carries no `**Spec:**` header** → see § Parent-spec resolution above; not a finding here (whether a header is owed is `/brief-review-v2`'s Stage 0 call).
+- **`**Spec:**` header names a file that is not on disk** → see § Parent-spec resolution above; `[HARD]` against the brief, filed as `OPEN_QUESTION` (HIGH).
+- **Parent spec resolves but carries no `## Decomposition`** → see § Parent-spec resolution above (`Decomposition trace: N/A — no decomposition resolved`); the Spec-log consultation is a no-op too.
+- **Parent spec's Coverage table has no row for this brief's slug** → do not fall back to tracing chunks against the whole spec. Record `decomposition_trace: no row for <slug>`, short-circuit the trace, and file exactly one `OPEN_QUESTION` naming the missing row — never one per chunk (see § Decomposition trace above).
 - **A chunk implements a spec unit the Coverage table gives a sibling brief** → `OPEN_QUESTION`, never an auto-fix in either direction. Do not widen the plan to keep the chunk and do not drop it; the director picks, and the pick lands as a bound entry in the spec's log via `/spec-author`.
 - **Chunk plans don't yet exist for proposed chunks** → expected. Ground Truth Repo Reality is limited to architecture-level claims for those chunks.
 - **Chunk plan exists in `implementation/`** → Ground Truth spot-checks consistency with engineering-plan chunk-index row. Doesn't full-review (that's `/plan-review-v2`'s job).

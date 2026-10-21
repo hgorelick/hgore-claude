@@ -139,7 +139,7 @@ After authoring or editing any plan (engineering or chunk), run `/plan-lint <pat
 
 ## Decision log (`decisions.md`)
 
-Append-only. Each entry: date, decision, **status**, why, alternatives rejected. Keeps us from re-litigating the same tradeoffs three weeks later. Downstream review/author/execute skills scan this file for `Status: bound` entries and treat them as authoritative — so every entry MUST carry a `Status:` line.
+Append-only. Each entry: date, decision, **status**, why, alternatives rejected. Keeps us from re-litigating the same tradeoffs three weeks later. Downstream review/author/execute skills scan this file for `Status: bound` entries and treat them as authoritative — so every entry must carry a `Status:` line.
 
 Format:
 ```
@@ -199,5 +199,3 @@ absorbs it, and only after its substance is verified present there.
 
 - Briefs are for humans. Engineering plans and chunk plans are for Claude. Write them accordingly: briefs prose-y, plans structured and explicit.
 - If a chunk plan can't be written without ambiguity, the engineering plan probably has the chunk wrong. Re-chunk before implementing.
-- A chunk that takes more than one PR to land is a sign it should have been two chunks. Split into two slugs (`cascade-rewrite`, `callsite-migration`); never introduce a sub-letter (`cascade-rewrite-a/b/c`).
-- Status tracking lives on the per-chunk plan's `Status:` field, not on the engineering plan. The engineering plan is frozen — adding a status column to it is a structural defect the review skill flags as CRITICAL.

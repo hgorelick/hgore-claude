@@ -12,9 +12,9 @@ The verdict prose itself is written by Claude for Claude — full of file paths,
 
 This skill is a **triage**, not a per-blocker briefing. The output is a short ordered list of *decisions*, not a per-blocker walkthrough. Linked blockers (where one user call resolves multiple items) collapse into a single decision. Decisions are ordered so the top one unblocks the ones below — the user works top-down and watches their open-item count fall faster than the number of calls they make.
 
-Aggressive concision is a feature: each decision should fit in roughly five short lines. No effort estimates, no expository "Why it matters" paragraph, no labeled multi-bullet option structure, no per-blocker section per blocker. If something doesn't help the user pick faster, it doesn't go in. File paths, line numbers, identifier names, and other code-level shrapnel stay in Claude's working notes — out of the rendered report — except where they're load-bearing for the decision (e.g., naming an external library, a feature the user named themselves, or a concept they used in their own instructions).
+Aggressive concision is a feature: each decision fits in roughly five short lines (see "Director-language rules" and "Per-decision output format" below for the constraints). If something doesn't help the user pick faster, it doesn't go in.
 
-The skill's **triage is read-only**: it researches, clusters, and recommends without touching the plan, the code, the PR, or any state file. Only *after* the decision list is rendered does it ask the operator whether to apply Claude's picks or hand off to `/solve-blockers` — editing happens solely on that explicit say-so, and state files stay read-only throughout. Blockers labeled `STABLE_DISAGREEMENT`, `OPEN_QUESTION`, `BRIEF_AMENDMENT_NEEDED`, `IMPLEMENTABILITY_GAP`, `UNCORROBORATED_RESET`, etc. are by construction the items the v2 machinery refused to auto-resolve — so during triage, pre-empting that adjudication would re-introduce the very "orchestrator decided for the user" failure mode the v2 skills are engineered to prevent; the apply step happens only when the operator chooses it.
+The skill's **triage is read-only**: it researches, clusters, and recommends without touching the plan, the code, the PR, or any state file. Only *after* the decision list is rendered does it ask the operator whether to apply Claude's picks or hand off to `/solve-blockers` — editing happens solely on that explicit say-so, and state files stay read-only throughout. Blockers labeled `STABLE_DISAGREEMENT`, `OPEN_QUESTION`, `BRIEF_AMENDMENT_NEEDED`, `IMPLEMENTABILITY_GAP`, `UNCORROBORATED_RESET`, etc. are by construction items the v2 machinery refused to auto-resolve, so pre-empting that adjudication during triage would reintroduce the failure mode the v2 skills exist to prevent.
 
 The skill runs **in the main conversation thread** — no subagents. Blocker counts are small (typically 1–10), each blocker's research is a handful of Read / grep calls, and inline execution is faster than spawning agents and marshaling their reports back. Cross-blocker synthesis is free when everything is in the same context.
 
@@ -68,7 +68,7 @@ Resolve `$ARGUMENTS` to one of three sources. The first is preferred when availa
 
 If none of these holds, surface the verdict status and the empty/closed blocker list back to the user, and stop. Do not invent work for a CLOSED plan or a clean APPROVED.
 
-**DRAFT_EMITTED verdicts** (author-side only) do NOT have triage-worthy blockers — the author skill skipped its hardening stages (Plan-lint, Concern-lint where applicable, Ground-truth audit, Self-prosecution) because the user passed `--draft`. There are no findings, but there is also no APPROVED status. Surface this explicitly: "Verdict is `DRAFT_EMITTED` — the user opted out of the safety net by passing `--draft`. Re-invoke `/<author-skill> <feature>` without `--draft` to run ground-truth and self-prosecution, then triage the resulting blockers." Do NOT proceed to research — there is nothing to research.
+**DRAFT_EMITTED verdicts** (author-side only) do not have triage-worthy blockers — the author skill skipped its hardening stages (Plan-lint, Concern-lint where applicable, Ground-truth audit, and the layer's dry run or density gate) because the user passed `--draft`. There are no findings, but there is also no APPROVED status. Surface this explicitly: "Verdict is `DRAFT_EMITTED` — the user opted out of the safety net by passing `--draft`. Re-invoke `/<author-skill> <feature>` without `--draft` to run its hardening stages, then triage the resulting blockers." Do not proceed to research — there is nothing to research.
 
 Build a normalized array (one entry per blocker):
 
@@ -174,7 +174,7 @@ For each blocker:
 
    - **`STRUCTURAL_LINT_FAILED`** (plan-only, fires from review-side AND author-side) — `/plan-lint` short-circuited the review or the author. The verdict should already name which lint rule fired; explain the rule plainly, show what about the plan trips it, and propose the rewrite.
 
-   - **`CONCERN_GATE_FAILED`** (plan-author only) — the chunk plan's H1 / Goal sentence / engineering-plan chunk-index description triggered the multi-concern refusal pattern. Identify the exact phrase that triggered it (the verdict names it). Propose the engineering-plan amendment that decomposes the chunk into one-concern siblings — name the proposed siblings explicitly, and which existing concern lives in each. The user's call is "approve the decomposition" or "reject and override"; if rejected, flag that the override path requires a deliberate engineering-plan amendment removing the offending phrase, NOT bypassing the gate.
+   - **`CONCERN_GATE_FAILED`** (plan-author only) — the chunk plan's H1 / Goal sentence / engineering-plan chunk-index description triggered the multi-concern refusal pattern. Identify the exact phrase that triggered it (the verdict names it). Propose the engineering-plan amendment that decomposes the chunk into one-concern siblings — name the proposed siblings explicitly, and which existing concern lives in each. The user's call is "approve the decomposition" or "reject and override"; if rejected, flag that the override path requires a deliberate engineering-plan amendment removing the offending phrase, not bypassing the gate.
 
    - **`BUDGET_EXCEEDED`** (plan-author only) — chunk plan exceeded the 500-line / 40k-token hard cap. Almost always overscoping. Read the plan structurally (sections, paragraph counts) and propose a decomposition: which sections collapse into sibling chunks, and what one-concern Goal each sibling owns. The user's call is between accepting decomposition vs invoking `--bypass-byte-budget` — surface the cost of bypass (reviewer treats with extra scrutiny; carry-forward marks the bypass loudly).
 
@@ -197,7 +197,7 @@ Tests for "same cluster":
 - Cause and effect. (e.g., the plan predates a recent change in the system; multiple blockers are all symptoms of the same staleness; one decision — "rebase the plan or not" — resolves them all.)
 - Mechanical entailment. (e.g., decision X commits the user to interface Y, which forecloses the option blocker M was prosecuting.)
 
-Tests for "different cluster" — if any of these is true, blockers are NOT siblings:
+Tests for "different cluster" — if any of these is true, blockers are not siblings:
 - Different yes/no questions, even if scoped to the same area.
 - One blocker is decidable in isolation; the other's outcome doesn't move with it.
 - They merely share a file or feature name.
@@ -235,7 +235,7 @@ Each decision is a self-contained block. Aim for ~5 short lines including blank 
 ```
 ### Decision [N]: [one-line question, phrased as a choice]
 
-**Options:** [Option A — one short clause]; [Option B — one short clause]. Every rendered decision carries a genuine choice — if there is no real second option, it is NOT a decision block; it goes in the auto-fix set (see "Single-call items — fix, don't raise" below).
+**Options:** [Option A — one short clause]; [Option B — one short clause]. Every rendered decision carries a genuine choice — if there is no real second option, it is not a decision block; it goes in the auto-fix set (see "Single-call items — fix, don't raise" below).
 
 **My pick:** [one option, one or two sentences of reasoning. Lead with the user's stake — what the call commits them to — not the implementation reason. Name the cost in one clause if it's real.]
 
@@ -244,7 +244,7 @@ Each decision is a self-contained block. Aim for ~5 short lines including blank 
 
 For retraction-candidate blockers (premise FALSE/STALE such that the blocker no longer holds), don't make them their own decision. Group them at the end under a single "Items the situation has moved past" decision; the user's "call" there is just to re-run the source review after the live decisions are made.
 
-**Single-call items — fix, don't raise.** A blocker whose resolution has no real director choice — one viable fix, where the user's only "call" would be to rubber-stamp Claude's obvious pick — does NOT get a decision block and is NOT raised as a decision. Collect these into an **auto-fix set**. The director's attention is reserved for genuine choices; a determined fix is Claude's to make. Auto-fix items are surfaced only as a compact "Fixing directly (no decision needed)" list beneath the decisions, one short phrase each, and applied as part of the apply step — never numbered, never counted in the decision total. Retraction candidates and single-call items are the two kinds of item that ride the apply step without consuming a decision. Do not manufacture a fake second option to promote a single-call item into a decision — that is the padding failure mode inverted.
+**Single-call items — fix, don't raise.** A blocker whose resolution has no real director choice — one viable fix, where the user's only "call" would be to rubber-stamp Claude's obvious pick — does not get a decision block and is not raised as a decision. Collect these into an **auto-fix set**. The director's attention is reserved for genuine choices; a determined fix is Claude's to make. Auto-fix items are surfaced only as a compact "Fixing directly (no decision needed)" list beneath the decisions, one short phrase each, and applied as part of the apply step — never numbered, never counted in the decision total. Retraction candidates and single-call items are the two kinds of item that ride the apply step without consuming a decision. Do not manufacture a fake second option to promote a single-call item into a decision — that is the padding failure mode inverted.
 
 ---
 
@@ -277,12 +277,12 @@ If the entire triage is one decision, drop the count line and just emit the sing
 
 ## After rendering — apply or hand off
 
-Do **not** offer to save the report. It's already in scrollback, and the operator asked for the *calls to make*, not a file to keep. Instead, after the decision list is rendered, ask the operator once which way to take it. Use `AskUserQuestion` with two options:
+Do **not** offer to save the report. It's already in scrollback, and the operator asked for the *calls to make*, not a file to keep. Instead, after the decision list is rendered, ask the operator once which way to take it — **in plain text, never with the `AskUserQuestion` popup**. The popup covers the decision list the operator has to read to answer it. Put the question on one line after the decision list and just above the verdict banner, name the two options below in a clause each, and end the turn:
 
 - **Apply my picks** — Claude makes the edits, working each decision's *My pick* in dependency order (top decision first). These are explain-blockers picks: fast triage judgment, not the ≥95%-confidence research `/solve-blockers` does — so this is the right call when the decisions are low-stakes or the picks are obvious.
 - **Run `/solve-blockers`** — hand off for deeper research: each blocker gets driven to ≥95% confidence with an evidence trail before anything changes. The right call when the decisions are load-bearing.
 
-There is no default — wait for the operator's answer.
+There is no default — the operator's answer arrives as their next message.
 
 **When the triage produced no genuine decisions — only single-call (auto-fix) items and/or retraction candidates — skip the apply-or-handoff question entirely.** There is nothing to hand off and nothing to choose: apply the auto-fix items directly (still never touching state files), then name the source skill to re-invoke. Raising an apply-or-handoff prompt over a set of no-brainers is the same director-attention tax the single-call rule exists to remove.
 

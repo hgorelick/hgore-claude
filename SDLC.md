@@ -22,7 +22,7 @@ And each one is **authored** by a skill, then **prosecuted** by a separate adver
 
 Every layer is a pair: an author skill and a review skill.
 
-- The **author** (`/vision-author`, `/spec-author`, `/brief-author`, `/engineering-plan-author`, `/plan-author`) writes the artifact. It grounds every claim against the actual repo — a field, a caller, an endpoint that isn't in the code doesn't get to exist in the plan — and self-prosecutes before it emits, so what lands is already a clean draft, not a first draft.
+- The **author** (`/vision-author`, `/spec-author`, `/brief-author`, `/engineering-plan-author`, `/plan-author`) writes the artifact. It grounds every claim against the actual repo — a field, a caller, an endpoint that isn't in the code doesn't get to exist in the plan — and runs its own scope checks and an imagined-reader dry run before it emits, so what lands is already a clean draft, not a first draft. The persona lenses stay with the review, which runs them in a fresh context.
 
 - The **review** (`/vision-review`, `/spec-review`, `/brief-review-v2`, `/engineering-plan-review-v2`, `/plan-review-v2`, `/review-pr-v2`) convenes an adversarial tribunal of persona agents — correctness, security, architecture, testing, and more — that *attack* the artifact. Each files findings backed by evidence, the parent applies the fixes inline, and the skill returns a verdict.
 

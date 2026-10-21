@@ -1,6 +1,6 @@
 ---
 name: brief-author
-description: Writes or rewrites a feature's `brief.md` — the upstream source-of-truth the engineering plan and chunk plans descend from — applying ground-truth verification and self-prosecution at write time rather than review time. Run once per cycle, then `/brief-review-v2`. Sister to `/engineering-plan-author` and `/plan-author`.
+description: Writes or rewrites a feature's `brief.md` — the upstream source-of-truth the engineering plan and chunk plans descend from — applying ground-truth verification and scope checks at write time rather than review time. Run once per cycle, then `/brief-review-v2`. Sister to `/engineering-plan-author` and `/plan-author`.
 user-invocable: true
 ---
 
@@ -8,14 +8,14 @@ user-invocable: true
 
 Produces or rewrites `features/<feature>/brief.md` with the same prosecution rigor `/plan-review-v2` applies, but front-loaded at write time.
 
-The brief is the highest-leverage artifact in the feature lifecycle: every downstream artifact (engineering plan, chunk plans, code) descends from it. A brief that contradicts its own Goals, invents a user population, or smuggles a Non-goal-violating Goal will cascade five rounds of review machinery to surface — and the surface itself doesn't repair the brief, only the descendants.
+The brief is the highest-leverage artifact in the feature lifecycle: every downstream artifact (engineering plan, chunk plans, code) descends from it. A defect here cascades through every descendant, and surfacing it downstream never repairs the brief itself.
 
 ## Inputs
 
 - `$ARGUMENTS` (optional):
   - `<feature>` — the feature directory under `features/`. If absent, infer from the current working directory or ask the user.
   - `--spec <slug>` — the parent spec this feature's brief descends from, resolving to `specs/<slug>/spec.md`. The override for a project whose `specs/` tree holds several spec folders; Source ingest § Parent-spec resolution defines the full order and the single-root-`spec.md` path that needs no argument.
-  - `--draft` — quick-exploration mode; skip ground-truth and self-prosecution; emit a sidecar marked `authoring_mode: "draft"` (unhardened by choice; downstream reviewers warn rather than refuse).
+  - `--draft` — quick-exploration mode; skip ground-truth and the scope checks; emit a sidecar marked `authoring_mode: "draft"` (unhardened by choice; downstream reviewers warn rather than refuse).
   - `--no-worktree` — (when your project provides a worktree bootstrap script) skip **Brief-worktree provisioning** and author in the current checkout. Use when you deliberately want the brief written in place — e.g. you are already set up in the tree you want it to land in, or you are consciously not using a per-brief branch.
 
 **The author runs once per cycle.** It produces the first draft; the next step in the cycle is to run `/brief-review-v2`, and the session agent then applies its findings — plus your blocker resolutions — directly to `brief.md`. The author is not re-invoked to apply changes. There is no `--rewrite` flag. When `features/<feature>/brief.md` already exists or its author sidecar is present, invoke `/brief-author <feature>` again only for an explicit clean-slate re-author (ask in plain language); that fresh run treats the existing brief and any prior review state as carry-forward constraints — a Goal/Non-goal the user already removed is not re-introduced.
@@ -31,7 +31,7 @@ The brief is the highest-leverage artifact in the feature lifecycle: every downs
 ```
 State load (deterministic; ~5 seconds)
   ├─ mkdir -p ~/.claude/cache/author-state (the directory may not exist on the
-  │   first author-skill invocation; Write does NOT auto-create parents and the
+  │   first author-skill invocation; Write does not auto-create parents and the
   │   reviewer-side machinery only creates ~/.claude/cache/review-state)
   ├─ Read sidecar at ~/.claude/cache/author-state/<feature>__brief.json (if exists)
   ├─ Read review-state at ~/.claude/cache/review-state/<feature>[__<track>]__engineering-plan.json
@@ -56,7 +56,7 @@ Source ingest (deterministic; ~30 seconds — runs inside the brief worktree whe
   ├─ Read CLAUDE.md
   ├─ Read MEMORY.md + relevant project memory files
   ├─ Read existing brief.md (warm mode — when the file or sidecar already exists)
-  └─ Extract project invariants the brief MUST honor (no non-Latin names, no existing-users assumptions, etc.)
+  └─ Extract project invariants the brief must honor (no non-Latin names, no existing-users assumptions, etc.)
 
 Draft (LLM judgment; main thread)
   ├─ Mirror section template: Problem / Solution / Goals / Scope / User-facing changes / Open questions
@@ -64,7 +64,7 @@ Draft (LLM judgment; main thread)
   ├─ Give each Goal a "Measured by:" clause — the check that proves it shipped whole
   ├─ Sort every remaining scope exclusion into one of the four buckets; deferrals name a destination
   ├─ Surface every "Open questions" entry the upstream artifacts left unresolved
-  └─ Emit first draft to in-memory buffer (NOT yet written to disk)
+  └─ Emit first draft to in-memory buffer (not yet written to disk)
 
 Ground-truth audit  (`_author-common/ground-truth-protocol.md`; skipped in --draft mode)
   ├─ Tokenize draft for V1-V5 claims
@@ -73,19 +73,16 @@ Ground-truth audit  (`_author-common/ground-truth-protocol.md`; skipped in --dra
   ├─ Apply outcomes (verified / softened / corrected / dropped / restructured)
   └─ Write sidecar audit log
 
-Self-prosecution and emission  (`_author-common/self-prosecution-protocol.md`; skipped in --draft mode)
-  ├─ Spawn product + ai-development persona agents in parallel
-  │   (each runs the premise-interrogation sub-pass + the standard-prosecution sub-pass)
+Scope checks and emission  (skipped in --draft mode)
+  ├─ Run the Goal-cohesion check (Feature-surface gate) when its trigger filter fires
   ├─ Run the no-annexation check against the parent spec's Coverage table
-  ├─ Consolidate findings; apply auto-fixable
-  ├─ Run post-fix premise verification on orchestrator-rewritten prose
-  ├─ Classify residuals (STABLE_DISAGREEMENT, OPEN_QUESTION, FIX_INTRODUCED_PREMISE_INVERSION)
+  ├─ Classify residuals (OPEN_QUESTION, FIX_INTRODUCED_PREMISE_INVERSION, BRIEF_SCOPE_BUNDLE)
   └─ Decide emission:
       ├─ APPROVED: write brief.md with NO `Status:` frontmatter (the binary mid-cycle convention) + persist sidecar + render verdict
       └─ NEEDS_USER_INPUT: write partial draft with `Status: needs-user-input` and inline `## Pending blockers` + persist sidecar + render verdict
 ```
 
-In `--draft` mode the Ground-truth audit and Self-prosecution stages are skipped; the draft is emitted directly with `verdict: "DRAFT_EMITTED"` per the rule under Edge cases.
+In `--draft` mode the Ground-truth audit and scope checks are skipped; the draft is emitted directly with `verdict: "DRAFT_EMITTED"` per the rule under Edge cases.
 
 ---
 
@@ -108,7 +105,6 @@ Read the sidecar if it exists. Schema:
   },
   "authoring_mode": "ship | draft",
   "ground_truth_at": "<ISO 8601 UTC>",
-  "self_prosecution_at": "<ISO 8601 UTC>",
   "invocation_number": <int>,
   "last_brief_sha256": "<hex>",
   "claims_total": <int>,
@@ -122,8 +118,6 @@ Read the sidecar if it exists. Schema:
   "goal_cohesion": "not_at_risk | cohesive | bundle",
   "introduced_identifiers": [],
   "ground_truth_log": [...],
-  "self_prosecution_findings": [...],
-  "exclusion_challenges": [...],
   "authoring_residual": [...],
   "prior_blockers": [
     {
@@ -148,11 +142,11 @@ Read the sidecar if it exists. Schema:
 }
 ```
 
-`DRAFT_EMITTED` is the verdict written when the user invokes with `--draft` — the Ground-truth audit and Self-prosecution stages are skipped, so no APPROVED/NEEDS_USER_INPUT determination is possible. The reviewer skills and `/explain-blockers` both treat `DRAFT_EMITTED` as "intentionally unhardened" — `/explain-blockers` skips it (no blockers to triage), and `/engineering-plan-review-v2` warns when reviewing an engineering plan whose upstream brief is `DRAFT_EMITTED`.
+`DRAFT_EMITTED` is the verdict written when the user invokes with `--draft` — the Ground-truth audit and scope checks are skipped, so no APPROVED/NEEDS_USER_INPUT determination is possible. The reviewer skills and `/explain-blockers` both treat `DRAFT_EMITTED` as "intentionally unhardened" — `/explain-blockers` skips it (no blockers to triage), and `/engineering-plan-review-v2` warns when reviewing an engineering plan whose upstream brief is `DRAFT_EMITTED`.
 
-`no_annexation` and `goal_cohesion` carry the two Self-prosecution-stage gate results, and both are written on every `ship` run — including the clean case, since "the check ran and found nothing" and "the check never ran" are the two states a reviewer consulting this sidecar has to tell apart.
+`no_annexation` and `goal_cohesion` carry the two scope-check results, and both are written on every `ship` run — including the clean case, since "the check ran and found nothing" and "the check never ran" are the two states a reviewer consulting this sidecar has to tell apart.
 
-The `prior_blockers` / `recently_resolved_blockers` shape mirrors the reviewer state schema in `~/.claude/cache/review-state/`. This intentional uniformity lets `/explain-blockers` parse author-state with the same parser. Only HIGH+ self-prosecution residuals land in `prior_blockers` — LOW residuals under the polish floor stay in `authoring_residual` and are never surfaced as blockers.
+The `prior_blockers` / `recently_resolved_blockers` shape mirrors the reviewer state schema in `~/.claude/cache/review-state/`. This intentional uniformity lets `/explain-blockers` parse author-state with the same parser. Only HIGH+ author-side residuals land in `prior_blockers` — LOW residuals under the polish floor stay in `authoring_residual` and are never surfaced as blockers.
 
 If `last_brief_sha256` matches the SHA of `features/<feature>/brief.md` on disk and the file's mtime is recent, the brief has not changed since the last invocation; the sidecar's `ground_truth_log` is still authoritative. If the SHA differs (the user edited the brief manually) or the file is older than the sidecar implies, treat as a fresh authoring round (cold w.r.t. ground-truth, warm w.r.t. carry-forward).
 
@@ -162,39 +156,12 @@ Also read the engineering-plan reviewer's state at `~/.claude/cache/review-state
 
 ## Brief-worktree provisioning (when your project provides a worktree bootstrap script; runs after State load, before Source ingest)
 
-When your project provides a worktree bootstrap script, the brief is authored inside a **lightweight, per-brief worktree** off `origin/main`, not in the primary checkout — the same convention `/plan-author` applies at the chunk layer. Brief authoring only ever writes markdown, so the worktree is a plain `git worktree add` — it does **NOT** use the bootstrap script and provisions **no** dev-services stack, dependencies, or seed data (that heavy path is `/execute-plan`'s, for code that runs tests). This keeps the primary checkout clean and lets parallel authoring sessions run without racing on the shared tree.
+Follows `~/.claude/skills/_author-common/authoring-worktree.md` — the same convention `/engineering-plan-author` and `/plan-author` apply at their layers. No extra no-op conditions beyond that file's universal three.
 
-The provisioning happens after State load (which only touches the global `~/.claude/cache` sidecars) and before Source ingest, because Source ingest reads repo files (the parent spec and its decisions log, `context/specs/*.md`, `CLAUDE.md`, any existing `brief.md` / `decisions.md`) and must resolve them inside the worktree when they are on `main`, or from the invocation checkout when they are not yet merged (see the cold-create fallback).
-
-### When it runs
-
-Provisioning runs unless ANY of the following holds, in which case this stage is a no-op and authoring proceeds **in place** (record the reason in the sidecar and verdict):
-
-- **`--no-worktree` was passed.**
-- **Already inside a linked worktree** — `git rev-parse --git-dir` differs from `git rev-parse --git-common-dir`. The session is already isolated in some `.worktrees/<name>`; write the brief there rather than nesting a worktree in a worktree.
-- **No worktree bootstrap script** — no executable bootstrap script exists at the repo root (`git rev-parse --show-toplevel`). This skill is global; the whole stage is a no-op elsewhere.
-
-### Worktree identity
-
-Deterministic, per-feature. Let `MAIN_ROOT` = `git rev-parse --show-toplevel`.
-
-- `WT_NAME` = `BRANCH` = `<feature>-brief`.
-- `WT_PATH` = `$MAIN_ROOT/.worktrees/$WT_NAME`.
-
-The `-brief` suffix names the artifact layer: it keeps this worktree distinct from `/plan-author`'s `<chunk-slug>-plan` worktrees and `/execute-plan`'s `<chunk-slug>` implementation worktrees, and keeps `/cleanup-worktree`'s `-plan`-specific next-step hint (the ready-to-paste `/execute-plan` command) from firing on a brief branch.
-
-### Steps
-
-1. **Reuse guard.** If `$WT_PATH` already exists:
-   - its checked-out branch is `$BRANCH` (`<feature>-brief`) → **adopt it**: re-anchor to `$WT_PATH`, skip creation. This is a re-author of the same feature's brief.
-   - any other branch → REFUSE `BRIEF_WORKTREE_COLLISION` (something else owns that path; the user resolves it — e.g. `/cleanup-worktree <WT_NAME>`).
-2. **Sync + pin the base (fresh create only).** `git -C "$MAIN_ROOT" fetch origin main`. Pin the branch to `origin/main` explicitly rather than forking off the shared checkout's current HEAD (the shared-tree branch-creation race): `git -C "$MAIN_ROOT" branch "$BRANCH" origin/main`. If `$BRANCH` already exists with no worktree (a leftover from an aborted run), reuse it; otherwise the branch is live elsewhere → REFUSE `BRIEF_BRANCH_EXISTS`.
-3. **Create the worktree.** `git -C "$MAIN_ROOT" worktree add "$WT_PATH" "$BRANCH"`. Plain and fast — no bootstrap script, no DB/deps.
-4. **Re-anchor.** Set the working directory to `$WT_PATH` for Source ingest and every stage below. All repo reads (the parent spec and its decisions log, `context/specs/*.md`, `CLAUDE.md`, existing `brief.md` / `decisions.md`, sibling `features/*/brief.md` shape references) and the final brief write resolve inside `$WT_PATH`. The sidecar (`~/.claude/cache/author-state/<feature>__brief.json`), review-state reads, and project-memory reads keep their absolute paths — they are outside the repo and unaffected.
-
-### Upstream presence (cold-create fallback)
-
-A per-brief worktree is a fresh branch off `origin/main`, so it carries an existing `brief.md` / `decisions.md` only when they are already merged to `main`. When they are not (e.g. a prior in-place authoring round left an uncommitted brief in the primary checkout), do NOT treat the warm-mode source as missing: read it from the **invocation checkout** by absolute path, still write the new draft into the worktree, and surface a SOFT note in the verdict — the brief should land on `main` via this branch's PR so downstream skills review against the real upstream. Record `brief_worktree.upstream_from: "invocation-checkout (cold-create fallback)"`.
+- **Worktree identity.** Deterministic, per-feature: `WT_NAME` = `BRANCH` = `<feature>-brief`. The `-brief` suffix keeps this worktree distinct from `/plan-author`'s `<chunk-slug>-plan` worktrees and `/execute-plan`'s `<chunk-slug>` implementation worktrees, and keeps `/cleanup-worktree`'s `-plan`-specific next-step hint from firing on a brief branch.
+- **Refusal classes.** Step 1 collision → `BRIEF_WORKTREE_COLLISION`. Step 2 branch-exists → `BRIEF_BRANCH_EXISTS`.
+- **What re-anchors.** The parent spec and its decisions log, `context/specs/*.md`, `CLAUDE.md`, existing `brief.md` / `decisions.md`, sibling `features/*/brief.md` shape references, and the final brief write. The sidecar (`~/.claude/cache/author-state/<feature>__brief.json`), review-state reads, and project-memory reads keep their absolute paths.
+- **Cold-create fallback.** Authority stack is `brief.md` / `decisions.md`. Record `brief_worktree.upstream_from: "invocation-checkout (cold-create fallback)"`.
 
 ---
 
@@ -226,13 +193,13 @@ Read in this order. Read once into context; do not re-read in later stages.
 6. `MEMORY.md` + every memory file under `~/.claude/projects/<project>/memory/` whose `description` field hints at relevance to this feature.
 7. Existing `features/<feature>/brief.md` (when re-authoring an existing brief) + `features/<feature>/decisions.md` (every dated entry). The logs split by subject: a call about which briefs exist or where a boundary sits lives in the spec's log; a call inside one feature's scope lives in the feature's log (step 3 read the spec side). When re-authoring, the current brief content is a carry-forward constraint. A mid-cycle `Status: needs-user-input` brief is resolved by the session agent applying blocker resolutions directly, not by re-running this skill.
 
-After reading, build an "invariants ledger" — a short list of facts the brief MUST honor. Examples for this project:
+After reading, build an "invariants ledger" — a short list of facts the brief must honor. Examples for this project:
 - "No non-Latin-script person names" (`feedback_*` memory)
 - "No existing users yet" (`MEMORY.md`)
 - "App is a social-media ranking app for movies/TV/books — expanding to more categories" (CLAUDE.md)
 - "Linking has to be right or not done at all; correctness over coverage" (existing brief patterns)
 
-The ledger is the prosecution target for the Self-prosecution stage's product persona.
+The ledger is what the draft is checked against at Ground-truth audit, and what `/brief-review-v2`'s product persona prosecutes against.
 
 ---
 
@@ -243,7 +210,7 @@ Mirror this section template (matches the shape of existing briefs in the repo):
 ```markdown
 # <Feature Name> — Product Brief
 
-<!-- Status frontmatter is OPTIONAL and binary. Set to `needs-user-input` ONLY when the brief is mid-cycle (auto-managed by /brief-author NEEDS_USER_INPUT path). Otherwise omit entirely. Lifecycle states (Frozen / Archived) are derived from git state, not frontmatter. -->
+<!-- Status frontmatter is OPTIONAL and binary. Set to `needs-user-input` only when the brief is mid-cycle (auto-managed by /brief-author NEEDS_USER_INPUT path). Otherwise omit entirely. Lifecycle states (Frozen / Archived) are derived from git state, not frontmatter. -->
 <!-- Status: needs-user-input -->  <!-- only when mid-cycle -->
 
 **Spec:** <the resolved parent spec — `specs/<slug>/spec.md`, or `spec.md` in a single-root-spec project>
@@ -288,7 +255,7 @@ Mirror this section template (matches the shape of existing briefs in the repo):
 
 ## Open questions
 
-None. | <list of unresolved questions in question form, NOT statements>
+None. | <list of unresolved questions in question form, not statements>
 ```
 
 ### Drafting rules
@@ -303,7 +270,7 @@ None. | <list of unresolved questions in question form, NOT statements>
 - **Each Goal carries a `Measured by:` clause.** The check that answers *"did this ship whole?"* — a query, a named test, a CI gate, a counted set. It names the **check**, not the chunk; the engineering plan's Brief-mapping table already has a `Verified by` column for the chunk that ships the proof. A Goal whose completeness cannot be checked is one whose narrowing cannot be caught, and that narrowing is this project's most-repeated failure. `/plan-lint` warns on a Goal with no clause.
   **A check against an authored artifact counts.** At the brief layer the clause may name a check a reader runs over authored content — "all six pair cells name both layers", "the catalog holds two compatible expressions against every legally reachable body" — as well as a query, a test, or an executable gate. What the clause owes is a domain and a countable answer over it, not an automated runner; a brief whose Goals produce authored surface has nothing to gate in CI and still has everything to count.
   The project is pre-launch with no users, so adoption-percentage thresholds ("30% of users…") are unfalsifiable and banned. The threshold that works here is a **domain plus a check**: "every profile page reachable from search", "0 rows fail this query", "p95 under the budget".
-- **Each Goal states an outcome, not a mechanism.** A Goal names what the user (or the data, or the system) observably ends up with — never the technique that gets there. "Junk can't silently return at any surface a user reaches" is an outcome; "junk is kept out using an allowlist/ML approach" is a mechanism. Mechanism-phrased Goals ("using/via X", "an allowlist/ML approach", "a dedupe step", "an LLM pass") are satisfiable by performing the technique *somewhere*, which lets the engineering plan partition one technique onto one surface and another onto another while the user-visible outcome ships nowhere whole. If a Goal names a technique, rewrite it as the observable result; the technique belongs in the engineering plan. This is the *durable* fix, and it is load-bearing: the engineering-plan layer's Scope-fidelity Adversary is defeated by a mechanism-phrased Goal — a reader taking "allowlist/ML approach" literally acquits a plan that ran the allowlist on one surface and the ML on another. The downstream parity check only becomes reliable once the Goal is an outcome; do not rely on the reviewer to catch what an outcome-phrased Goal would have prevented here.
+- **Each Goal states an outcome, not a mechanism.** A Goal names what the user (or the data, or the system) observably ends up with — never the technique that gets there. "Junk can't silently return at any surface a user reaches" is an outcome; "junk is kept out using an allowlist/ML approach" is a mechanism. Mechanism-phrased Goals ("using/via X", "an allowlist/ML approach", "a dedupe step", "an LLM pass") are satisfiable by performing the technique *somewhere*, letting a downstream plan partition one technique onto one surface and another onto another while the user-visible outcome ships nowhere whole (`_review-common/principles.md` § Outcome-scope parity). If a Goal names a technique, rewrite it as the observable result; the technique belongs in the engineering plan.
 - **Name the domain when a Goal quantifies over one.** When a Goal carries a quantifier — "every", "across the catalog", "all", "any", "going forward", "at every surface" — state the concrete domain it ranges over: which surfaces (search, person pages, ingestion, live read-render), which media types, which call paths (live + offline, read + write), which cohorts. "Authorship is restored across the catalog (books *and* series)" beats "authorship is restored across the catalog." The named domain is what the engineering plan's outcome-scope-parity check measures chunk coverage against (per `_review-common/principles.md` § Outcome-scope parity); an unnamed domain cannot be checked, so a subset delivery ships silently.
 - **Each scope exclusion is real, not aspirational.** "No paid tier" belongs in a bucket if the feature could plausibly include one. Don't pad any bucket with implausible entries.
 - **Scope has four buckets, and the bucket is a claim.** A single Non-goals list collapses committed-later, not-this-release, and decided-against into one shape, and the downstream scope adversary then has to re-derive which is which — it guesses, and it guesses charitably. Sort each exclusion deliberately:
@@ -329,26 +296,21 @@ Apply `_author-common/ground-truth-protocol.md`. At the brief layer, the dominan
 - **V5 (External-API)** — claims about what an upstream API or an LLM API *can do at the API level* (not implementation detail). Verify against the project's wrapper code.
 - **V3 (Constraint)** — claims about cohort counts ("~400-450 prolific authors"), database state ("~841 already-pre-hydrated film/TV Persons"). Verify against the most recent migration / seed data / database query the project supports.
 
-V1 (path:line) and V2 (identifier) claims are RARE at the brief layer. If the draft has them, the brief has drifted into engineering-plan territory — file as a self-prosecution finding (drift class).
+V1 (path:line) and V2 (identifier) claims are RARE at the brief layer. If the draft has them, the brief has drifted into engineering-plan territory — rewrite them out of the brief or surface an `OPEN_QUESTION` (drift class).
 
-After verification, emit the sidecar audit log even if the draft is rejected at the Self-prosecution stage; the user benefits from seeing what was verified vs dropped.
+After verification, emit the sidecar audit log even if the draft is rejected at the scope checks; the user benefits from seeing what was verified vs dropped.
 
 ---
 
-## Self-prosecution and emission
+## Scope checks and emission
 
-Spawn two persona agents in parallel using the template in `_author-common/self-prosecution-protocol.md`:
+Persona prosecution (product, ai-development) runs in `/brief-review-v2`'s fresh-context tribunal, not here.
 
-- **product** — prosecutes Goals/Non-goals coherence, scope creep, contradicted spec, banned project assumptions ("existing users").
-- **ai-development** — prosecutes plan-quality at the brief layer (verifiability of Goals, banned patterns, drift toward engineering-plan detail).
-
-Active critical pairs: universal pairs from `_review-common/critical-pairs.md` only. PR/chunk/engineering-plan-specific pairs do not apply at the brief layer.
-
-**Goal-cohesion check (Feature-surface gate).** Alongside the persona batch, run the trigger filter from `~/.claude/skills/_review-common/feature-surface-gate.md` § Goal-cohesion check (≥ 4 Goals, OR ≥ 3 distinct surfaces in Goals, OR ≥ 3 product areas in User-facing changes). At-risk → spawn the Goal-cohesion Adversary (`model: "sonnet"`, isolated, in the same parallel message as the personas) with the halved-feature mandate from the gate file. A reported partition files `BRIEF_SCOPE_BUNDLE` (HIGH) → partial-draft with the split proposal rendered per the gate file's § Split proposal; suppressed only by a bound size-acceptance row per § Acceptance. Record `goal_cohesion: not_at_risk | cohesive | bundle` in the sidecar either way.
+**Goal-cohesion check (Feature-surface gate).** Run the trigger filter from `~/.claude/skills/_review-common/feature-surface-gate.md` § Goal-cohesion check (≥ 4 Goals, OR ≥ 3 distinct surfaces in Goals, OR ≥ 3 product areas in User-facing changes). At-risk → spawn the Goal-cohesion Adversary (`model: "sonnet"`, isolated) with the halved-feature mandate from the gate file. A reported partition files `BRIEF_SCOPE_BUNDLE` (HIGH) → partial-draft with the split proposal rendered per the gate file's § Split proposal; suppressed only by a bound size-acceptance row per § Acceptance. Record `goal_cohesion: not_at_risk | cohesive | bundle` in the sidecar either way.
 
 **No-annexation check.** Where the parent spec carries a `## Decomposition` Coverage table, test every drafted Goal against it. A Goal claiming a spec unit the table assigns to a **sibling brief slug**, or excludes by a **named seam**, files `OPEN_QUESTION` (HIGH) naming three things: the unit, the slug or seam the table dispositions it to, and the Goal that reached for it. Do not widen the brief to the unit and do not drop the Goal — which of the two is right is the director's call, and it is the one finding no reviewer downstream can make: the annexing brief traces its Goal to a real spec unit, the annexed brief still traces its own, and both review clean while the unit ships twice or nowhere. A spec with no Coverage table skips the check. Record `no_annexation: not_applicable | clean | <N> claims` in the sidecar either way.
 
-After consolidation, run post-fix premise verification on any orchestrator-rewritten prose. Classify residuals.
+Classify residuals.
 
 ### Verdict template
 
@@ -364,20 +326,17 @@ After consolidation, run post-fix premise verification on any orchestrator-rewri
 **Claims total:** <N>
 **Verified:** <V>  **Softened:** <S>  **Corrected:** <C>  **Dropped:** <D>  **Restructured:** <R>  **Skipped (carve-out):** <K>
 
-## Self-prosecution
-**Personas:** product, ai-development
-**Premise interrogation:** <product=passed/failed>, <ai-development=passed/failed>
-**Standard findings:** <N total>; <by tier+severity>
-**Post-fix premise verification:** <P claims rewritten; Q falsified> → <FIX_INTRODUCED_PREMISE_INVERSION count>
-**Carry-forward consultation:** <skipped because cold mode | M recently-resolved blockers cross-checked, R re-prosecutions auto-retracted>
+## Scope checks
+**Goal cohesion:** not_at_risk | cohesive | bundle
+**No-annexation:** not_applicable | clean | <N> claims
 
 ## Verdict
 **APPROVED** | **NEEDS_USER_INPUT** | **DRAFT_EMITTED**
 
 ### Blockers (if NEEDS_USER_INPUT)
-- [STABLE_DISAGREEMENT] <span> — <one-line>
 - [OPEN_QUESTION] <span> — <one-line>
 - [FIX_INTRODUCED_PREMISE_INVERSION] <span> — <one-line>
+- [BRIEF_SCOPE_BUNDLE] — <the proposed split>
 
 ### Authoring residuals (LOW, under polish floor)
 - ...
@@ -388,16 +347,15 @@ After consolidation, run post-fix premise verification on any orchestrator-rewri
 - **APPROVED** when ALL of:
   - Authoring mode is `ship` (not `--draft`).
   - Ground-truth complete (no V1-V5 class left unverified outside carve-out).
-  - All HIGH+CRITICAL self-prosecution findings resolved.
   - Tier-2 weight ≤ 4 (polish floor).
-  - No `STABLE_DISAGREEMENT`, `OPEN_QUESTION`, `FIX_INTRODUCED_PREMISE_INVERSION`.
+  - No `OPEN_QUESTION`, `FIX_INTRODUCED_PREMISE_INVERSION`, `BRIEF_SCOPE_BUNDLE`.
 - **NEEDS_USER_INPUT** when authoring mode is `ship` AND any of the above APPROVED conditions fails.
-- **DRAFT_EMITTED** when authoring mode is `--draft`. By construction the Ground-truth audit and Self-prosecution stages are skipped, so APPROVED/NEEDS_USER_INPUT cannot be determined; the user has explicitly opted out of the safety net.
+- **DRAFT_EMITTED** when authoring mode is `--draft`. By construction the Ground-truth audit and scope checks are skipped, so APPROVED/NEEDS_USER_INPUT cannot be determined; the user has explicitly opted out of the safety net.
 
 Disk-write semantics:
 - **APPROVED** → write `features/<feature>/brief.md` with NO `Status:` frontmatter (the binary-Status convention reserves `Status:` for the mid-cycle signal only); persist sidecar; print verdict. If the on-disk file still carries `Status: needs-user-input` and a `## Pending blockers` section, this emission removes that line along with the section. **Next step:** run `/brief-review-v2` to prosecute the draft.
 - **NEEDS_USER_INPUT** → write `features/<feature>/brief.md` with frontmatter `Status: needs-user-input` AND an inline `## Pending blockers` section listing each unresolved finding verbatim from the verdict; persist sidecar with `verdict: "NEEDS_USER_INPUT"`; print verdict including the unresolved blockers. The session agent then applies your blocker resolutions directly to `brief.md` and removes the `Status:` line + `## Pending blockers` section once the blockers clear — the author is not re-invoked. Downstream skills (`/engineering-plan-author`, `/engineering-plan-review-v2`, `/brief-review-v2`) hard-refuse against `Status: needs-user-input` briefs — the upstream is mid-cycle by design.
-- **DRAFT_EMITTED** → write `features/<feature>/brief.md` with NO `Status:` frontmatter; persist sidecar with `verdict: "DRAFT_EMITTED"` AND `authoring_mode: "draft"` (the load-bearing draft signal); print verdict noting the draft is unhardened by choice (`--draft` skipped Ground-truth audit and Self-prosecution). Reviewer skills consult the sidecar's `authoring_mode` field to detect draft mode and warn in their verdicts; `/execute-plan` consults it and refuses (implementing a draft plan ships hallucinations).
+- **DRAFT_EMITTED** → write `features/<feature>/brief.md` with NO `Status:` frontmatter; persist sidecar with `verdict: "DRAFT_EMITTED"` AND `authoring_mode: "draft"` (the load-bearing draft signal); print verdict noting the draft is unhardened by choice (`--draft` skipped Ground-truth audit and the scope checks). Reviewer skills consult the sidecar's `authoring_mode` field to detect draft mode and warn in their verdicts; `/execute-plan` consults it and refuses (implementing a draft plan ships hallucinations).
 
 ### Pending-blockers section (NEEDS_USER_INPUT mode)
 
@@ -421,8 +379,8 @@ Once the session agent has applied every resolution, it removes the entire `## P
 
 ## Hard rules
 
-- **Stage order is fixed.** State load, then Brief-worktree provisioning (a no-op only under its own listed conditions), then Source ingest, then Draft. Ground-truth audit before Self-prosecution and emission. No stage can be skipped except Ground-truth audit and Self-prosecution in `--draft` mode.
-- **In `ship` mode, the draft is written to disk after Self-prosecution and emission closes regardless of verdict; the on-disk frontmatter `Status:` field gates downstream skills via the binary mid-cycle convention.** APPROVED writes with NO `Status:` field (downstream skills consume the brief normally). NEEDS_USER_INPUT writes the partially-improved draft with `Status: needs-user-input` and an inline `## Pending blockers` section — downstream skills (`/brief-review-v2`, `/engineering-plan-author`, `/engineering-plan-review-v2`) hard-refuse against `Status: needs-user-input` briefs because the upstream is mid-cycle by design; the session agent applies the user's blocker resolutions directly to the brief and clears the `Status:` line once they land — the author is not re-invoked. In `--draft` mode the user has explicitly opted out of the safety net by passing the flag; the draft IS written to disk with NO `Status:` field, the sidecar records `authoring_mode: "draft"` AND `verdict: "DRAFT_EMITTED"`, and reviewers consult the sidecar to detect draft mode and warn (rather than refuse). Authoring without `--draft` runs Ground-truth audit and Self-prosecution to produce a hardened draft; the author is not re-run to harden an existing `--draft` artifact.
+- **Stage order is fixed.** State load, then Brief-worktree provisioning (a no-op only under its own listed conditions), then Source ingest, then Draft. Ground-truth audit before Scope checks and emission. No stage can be skipped except Ground-truth audit and the scope checks in `--draft` mode.
+- **The draft is always written to disk regardless of verdict**, per the Disk-write semantics list above — the on-disk `Status:` field is what gates downstream skills.
 - **Sidecar is always written.** Even on NEEDS_USER_INPUT verdicts, the sidecar persists so downstream skills and any later clean-slate re-author have full context.
 - **Banned content categories** (per `_review-common/principles.md` plan style rules + `_author-common/principles.md` banned authoring rationalizations):
   - Addendum sections, review attribution, historical comparison, persona-attribution headers, conflict-resolution metadata.
@@ -434,14 +392,14 @@ Once the session agent has applied every resolution, it removes the entire `## P
   - `Intentionally deferred` items with no destination.
 - **The parent spec's bound decisions are constraints.** An Active `Status: bound` entry in the spec's decisions log settles which briefs exist and where the boundary between two of them sits. A draft that moves such a boundary is surfaced as an `OPEN_QUESTION` for the user, never re-cut in the brief — re-cutting is `/spec-author`'s Seam alignment, and it supersedes the bound entry in the log the usual two-step way.
 - **Carry-forward respect.** Warm mode: a brief edit that re-introduces a Goal/Non-goal/user-cohort the user removed in a prior invocation is `FIX_INTRODUCED_PREMISE_INVERSION` against the brief itself. Surface to the user; do not emit.
-- **Self-prosecution is mandatory for `ship` mode.** `--draft` skips it; `ship` does not.
+- **Scope checks are mandatory for `ship` mode.** `--draft` skips them; `ship` does not.
 - **Source ingest before draft.** A draft written without reading the upstream spec / memory / existing brief is not a brief — it's fan fiction. The Source-ingest stage is hard-blocking.
 
 ---
 
 ## Edge cases
 
-**Sidecar absent, brief.md absent (cold start, fresh feature):** Skill is in cold mode. State load returns empty. Source ingest reads spec/memory/CLAUDE only. Draft writes from scratch. Ground-truth audit and Self-prosecution run normally.
+**Sidecar absent, brief.md absent (cold start, fresh feature):** Skill is in cold mode. State load returns empty. Source ingest reads spec/memory/CLAUDE only. Draft writes from scratch. Ground-truth audit and the scope checks run normally.
 
 **Sidecar absent, brief.md present (manual edit since last invocation, OR first invocation):** Read brief.md as the warm-mode source-of-truth. Treat its current content as the "before" state for the rewrite. No carry-forward (no sidecar history); but the current brief is itself a constraint.
 
@@ -451,9 +409,9 @@ Once the session agent has applied every resolution, it removes the entire `## P
 
 **Sidecar present, brief.md present, SHA differs (manual edit):** The user's manual edit takes precedence. Reset the sidecar's `ground_truth_log` to empty; re-run from Source ingest. Carry-forward of `recently_resolved_blockers` still applies.
 
-**`--draft` mode:** Ground-truth audit and Self-prosecution are skipped. Sidecar is written with `authoring_mode: "draft"` and `verdict: "DRAFT_EMITTED"`. The brief IS written to disk with NO `Status:` frontmatter so the user can iterate on the file directly. The sidecar's `authoring_mode: "draft"` field is the load-bearing signal that downstream skills consult — `/brief-review-v2` proceeds with full prosecution but surfaces a draft warning in its verdict; `/engineering-plan-author` and `/engineering-plan-review-v2` warn-not-block when the upstream brief's sidecar reports draft mode. The verdict prose surfaces the unhardened-by-choice state (`--draft` skipped Ground-truth audit and Self-prosecution).
+**`--draft` mode:** Ground-truth audit and the scope checks are skipped. Sidecar is written with `authoring_mode: "draft"` and `verdict: "DRAFT_EMITTED"`. The brief IS written to disk with NO `Status:` frontmatter so the user can iterate on the file directly. The sidecar's `authoring_mode: "draft"` field is the load-bearing signal that downstream skills consult — `/brief-review-v2` proceeds with full prosecution but surfaces a draft warning in its verdict; `/engineering-plan-author` and `/engineering-plan-review-v2` warn-not-block when the upstream brief's sidecar reports draft mode. The verdict prose surfaces the unhardened-by-choice state (`--draft` skipped Ground-truth audit and the scope checks).
 
-**Engineering-plan-review state has BRIEF_AMENDMENT_NEEDED unresolved:** Warm-mode carry-forward surfaces this; the brief author MUST address the amendment in the new draft, not just touch surrounding prose. If the amendment isn't addressable from this skill's vantage (requires user decision), surface as `OPEN_QUESTION`.
+**Engineering-plan-review state has BRIEF_AMENDMENT_NEEDED unresolved:** Warm-mode carry-forward surfaces this; the brief author must address the amendment in the new draft, not just touch surrounding prose. If the amendment isn't addressable from this skill's vantage (requires user decision), surface as `OPEN_QUESTION`.
 
 **No parent spec resolves:** Refuse to run. The brief is the bridge between its spec and `engineering-plan.md`; with no spec, the brief has no anchor. Print: "no spec found at `specs/<slug>/spec.md` or `spec.md`; the brief layer requires a spec source-of-truth. Create the spec, pass `--spec <slug>`, or invoke from the project root." Refuse only when *nothing* resolves — a project on a `specs/` tree has no root `spec.md`, and refusing on that absence alone would block every brief in it.
 
@@ -473,10 +431,7 @@ Once the session agent has applied every resolution, it removes the entire `## P
 
 ## Relationship to sister skills
 
-- **`/spec-author`** writes the parent spec whose `## Decomposition` cuts this brief out of it: the scope stub is this skill's Goal source, the Coverage table is what the no-annexation check tests against, and the spec's decisions log holds the bound seam calls this skill treats as constraints. A boundary this brief cannot honor goes back there, not into the brief.
-- **`/brief-review-v2`** prosecutes the brief written here and consults this skill's sidecar to skip re-prosecuting author-arbitrated claims. It is the immediate next step after this author's first clean draft.
-- **`/engineering-plan-author`** consumes the brief written here. The engineering-plan-author's Source-ingest stage reads `features/<feature>/brief.md` and the brief-author's sidecar (introduced_identifiers, authoring_residual). The engineering-plan-author's product-persona prosecution sub-pass cross-checks the engineering plan's chunks against the brief Goals.
-- **`/plan-author`** indirectly consumes the brief (via the engineering plan). Brief edits cascade through the engineering-plan-review's BRIEF_AMENDMENT_NEEDED class.
-- **`/engineering-plan-review-v2`** prosecutes the brief at the engineering-plan layer (premise interrogation §brief-environment sub-pass). Findings raised there belong upstream — the session agent applies them to `brief.md` directly; a later clean-slate re-author still respects them via the state file's carry-forward.
-
-The brief is the highest-leverage artifact; this skill exists to make it the cleanest.
+- **`/spec-author`** writes the parent spec whose `## Decomposition` cuts this brief out of it: the scope stub is this skill's Goal source, the Coverage table is what the no-annexation check tests against. A boundary this brief cannot honor goes back there, not into the brief.
+- **`/brief-review-v2`** prosecutes the brief written here and consults this skill's sidecar to skip re-prosecuting author-arbitrated claims.
+- **`/engineering-plan-author`** consumes the brief and this skill's sidecar (`introduced_identifiers`, `authoring_residual`) at Source ingest.
+- **`/engineering-plan-review-v2`** prosecutes the brief at the engineering-plan layer; findings raised there apply to `brief.md` directly rather than re-invoking this skill.

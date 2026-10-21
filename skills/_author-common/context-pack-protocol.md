@@ -2,16 +2,16 @@
 
 Loaded by `/brief-author`, `/engineering-plan-author`, `/plan-author`. The hosting skill consults this protocol at the start of **Source ingest**, before the per-file reads.
 
-The three author skills run consecutively on clean sessions (brief → `/clear` → engineering-plan → `/clear` → chunk plan), and every clean session re-Reads the same immutable project-level sources from scratch: `spec.md` (thousands of lines), `CLAUDE.md`, the project's schema file (if any), the project's API-operations file (if any), and the project-memory directory. Each skill then re-derives the same project-level invariants ledger and identifier inventory from byte-identical inputs. This protocol caches the **mechanical index + the project-level invariants** of those sources once per project, sha-keyed, so subsequent invocations (later stages, later skills, later features) skip the full-file ledger-building reads.
+The three author skills run consecutively on clean sessions (brief → `/clear` → engineering-plan → `/clear` → chunk plan), and every clean session would otherwise re-Read the same immutable project-level sources from scratch and re-derive the same ledger: `spec.md` (thousands of lines), `CLAUDE.md`, the project's schema file (if any), the project's API-operations file (if any), and the project-memory directory. This protocol caches the **mechanical index + the project-level invariants** of those sources once per project, sha-keyed, so subsequent invocations (later stages, later skills, later features) skip the full-file ledger-building reads.
 
 ---
 
-## The load-bearing correctness rule — AUGMENT, NEVER REPLACE
+## The load-bearing correctness rule — augment, never replace
 
-The context-pack is an **index** (what exists, and where) plus a **project-invariants ledger** (the rules identical for every feature). It is NOT a summary that stands in for a source file.
+The context-pack is an **index** (what exists, and where) plus a **project-invariants ledger** (the rules identical for every feature). It is not a summary that stands in for a source file.
 
 - The pack removes the **Source-ingest full-file reads** whose only purpose is to enumerate what exists (build the identifier ledger, build the project invariants list, locate spec sections).
-- The pack does **NOT** remove any **Ground-truth audit** verification read. Every V1–V5 claim still earns a live `Read`/`grep`; the `ground_truth_log` evidence must still be a real grep hit or Read quote — **never** a citation of the cached inventory. The pack may *plan* the batches (it knows which file an identifier lives in) but the evidence is always live.
+- The pack does **not** remove any **Ground-truth audit** verification read. Every V1–V5 claim still earns a live `Read`/`grep`; the `ground_truth_log` evidence must still be a real grep hit or Read quote — **never** a citation of the cached inventory. The pack may *plan* the batches (it knows which file an identifier lives in) but the evidence is always live.
 - When a skill needs a source file's **prose** (a spec section's wording for a brief Goal, a schema model's field types), it Reads that span — targeted via the pack's section map — and never trusts a cached digest of it.
 
 This rule is what keeps the optimization correctness-neutral: the pack only ever saves a read whose result is "what exists," and only for ingest-time ledger building, never for claim verification.
@@ -88,19 +88,18 @@ Run at the start of Source ingest.
 4. **Hand context to Source ingest and downstream stages.**
    - Source ingest uses `project_invariants` + `identifier_inventory` instead of re-deriving them, and uses `spec_section_map` / `claude_md_rule_index` to make its remaining reads targeted.
    - Ground-truth audit uses `identifier_inventory` only to **plan** its batches (which file each V2 identifier lives in); the evidence is still a live read per the AUGMENT-NEVER-REPLACE rule.
-   - Self-prosecution passes `project_invariants` inline to persona subagents (see `self-prosecution-protocol.md` → `{project_invariants_digest}`) so personas have the project rules without each re-Reading `CLAUDE.md`.
 
 ---
 
 ## Interaction with the hosting skills
 
-- **`--draft` mode.** The pack is still loaded/built in Source ingest (it speeds the draft too) and never conflicts with the Ground-truth / Self-prosecution skips — those stages simply don't run.
+- **`--draft` mode.** The pack is still loaded/built in Source ingest (it speeds the draft too) and never conflicts with the `--draft` stage skips — those stages simply don't run.
 - **No-op invocation** (sidecar present, artifact sha matches, no new instruction). The pack load is additive and does not change the no-op short-circuit; the skill still prints "no changes" and exits.
 - **Repo-state drift mid-authoring.** Unaffected. The pack governs Source-ingest ledger reads; the existing `REPO_STATE_DRIFT` detection (per-file sha captured at Source ingest, re-checked at Ground-truth audit) is unchanged and still authoritative for the chunk's read-set.
 
 ---
 
-## What this protocol does NOT do
+## What this protocol does not do
 
 - **Cache feature-level state.** Briefs, engineering plans, chunk plans, decisions logs, and per-artifact ground-truth logs live in the per-artifact sidecars — never here. This pack is strictly the project-level immutable substrate.
 - **Substitute for a verification read.** Restated because it is the whole correctness contract: the `ground_truth_log` evidence is always a live `Read`/`grep`, never a pack citation.

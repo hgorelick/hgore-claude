@@ -29,9 +29,12 @@ implementation/<chunk>.md ──/plan-author──▶ /plan-review-v2      one c
    │
    ▼ (when every chunk of a plan has shipped)
 /ep-close ──▶ seals the engineering plan; later scope routes to a new track or feature
+
+/ep-viz (any time after the EP exists) ──▶ draws the plan as a clickable HTML page beside it,
+                                            flagging where the plan's picture of the app differs from the code
 ```
 
-Each **author** skill writes the artifact, grounding every claim against the repo and self-prosecuting before it emits. Each **review** skill convenes an adversarial tribunal of persona agents (correctness, security, architecture, testing, …) that attack the artifact, file findings with evidence, apply fixes, and return a verdict. `/plan-lint` is the deterministic structural floor the review skills assume has already passed.
+Each **author** skill writes the artifact, grounding every claim against the repo and running scope checks and an imagined-reader dry run before it emits. Each **review** skill convenes an adversarial tribunal of persona agents (correctness, security, architecture, testing, …) that attack the artifact, file findings with evidence, apply fixes, and return a verdict. `/plan-lint` is the deterministic structural floor the review skills assume has already passed.
 
 **[SDLC.md](./SDLC.md)** explains the methodology behind this — why every layer is authored then adversarially prosecuted, how verdicts converge, and the context-hygiene practice that keeps the reviews honest.
 
@@ -61,6 +64,8 @@ skills/
   open-pr/                                    commit in logical chunks, push, open a PR
   review-pr-v2/                               adversarial tribunal on the branch's PR
   cleanup-worktree/                           tear down a merged chunk's worktree
+  ep-viz/                                     draw an engineering plan as a clickable HTML page; flags
+                                              where the plan's picture of the app differs from the code
   ep-close/                                   seal an engineering plan once every chunk has shipped
 
   # Blocker handling & scope
@@ -154,7 +159,7 @@ claude --version
 
 1. `/brief-author <feature>` then `/brief-review-v2 <feature>` until the brief is APPROVED.
 2. `/plan-alignment <feature>` to pick an architecture direction (bound in `decisions.md`).
-3. `/engineering-plan-author <feature>` then `/engineering-plan-review-v2` until CLOSED.
+3. `/engineering-plan-author <feature>` then `/engineering-plan-review-v2` until CLOSED. `/ep-viz <feature>` draws the plan as a page you can click through, so a wrong premise about the app shows up before chunk plans exist.
 4. Per chunk: `/plan-author <feature>/<chunk>` then `/plan-review-v2`. A second consecutive APPROVED auto-opens the plan's docs PR.
 5. `/execute-plan <feature>/<chunk>` — TDD implementation inside an isolated worktree; on a clean (COMPLETE) verdict it auto-opens the chunk's PR into `main`.
 6. `/review-pr-v2` on the PR (started fresh so the review is independent of the code-writing session), then merge, then `/cleanup-worktree`.

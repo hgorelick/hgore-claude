@@ -28,9 +28,9 @@ Bootstraps `features/` in a target project: the `README.md` process doc and the 
 ## Hard rules
 
 - Default refuses to overwrite. `--force` is the only override; when used, warn the user that custom edits to those files will be lost.
-- Write only the 5 files. Do NOT create feature folders, sample features, or `archive/`. Those belong to per-feature workflows downstream.
-- Do NOT modify anything outside `<target>/features/`.
-- Do NOT verify project preconditions (no git check, no CLAUDE.md check, no language/stack detection). Just write.
+- Write only the 5 files. Do not create feature folders, sample features, or `archive/`. Those belong to per-feature workflows downstream.
+- Do not modify anything outside `<target>/features/`.
+- Do not verify project preconditions (no git check, no CLAUDE.md check, no language/stack detection). Just write.
 - Use `cp` from `~/.claude/skills/features-init/templates/`, not Read+Write round trips.
 
 ## Bundled templates

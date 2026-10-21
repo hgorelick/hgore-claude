@@ -79,6 +79,56 @@ def load_config(start: Path) -> dict | None:
     return None
 
 
+def _feature_root(artifact: Path) -> Path | None:
+    """The `features/<feature>/` directory an artifact lives under, or None."""
+    parts = artifact.resolve().parts
+    for i in range(len(parts) - 1, 0, -1):
+        if parts[i - 1] == "features":
+            return Path(*parts[: i + 1])
+    return None
+
+
+def _decision_is_bound(decisions: Path, date: str, tag: str) -> bool:
+    """Does decisions.md hold a `## <date> — … (<tag>)` entry whose Status is bound?"""
+    try:
+        text = decisions.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    for entry in re.split(r"(?m)^## ", text)[1:]:
+        heading = entry.split("\n", 1)[0]
+        if not heading.startswith(date) or f"({tag})" not in heading:
+            continue
+        status = re.search(r"(?m)^\*\*Status:\*\*\s*(\S+)", entry)
+        return bool(status) and status.group(1).lower().rstrip(".,;") == "bound"
+    return False
+
+
+def budget_override(chunk_file: str, slug: str, config: dict) -> tuple[dict | None, str | None]:
+    """Find this chunk's entry in the config's `budget_overrides`.
+
+    Returns (override, problem). An override is honored only when it cites a
+    decisions.md entry by date and tag and that entry is bound; otherwise
+    `problem` says why, and the caps apply as usual.
+    """
+    root = _feature_root(Path(chunk_file))
+    if root is None:
+        return None, None
+    key = f"{root.name}/{slug}"
+    for entry in config.get("budget_overrides", []):
+        if entry.get("chunk") != key:
+            continue
+        date, tag = entry.get("decision_date", ""), entry.get("decision_tag", "")
+        if not date or not tag:
+            return None, f"override for {key} names no decision_date and decision_tag"
+        if not _decision_is_bound(root / "decisions.md", date, tag):
+            return None, (
+                f"override for {key} cites decisions.md {date} ({tag}), which is "
+                "missing or not bound"
+            )
+        return entry, None
+    return None, None
+
+
 def _glob_match(path: str, pattern: str) -> bool:
     """fnmatch with a `**/`-prefixed pattern also matching at depth zero.
 
@@ -897,8 +947,25 @@ def _lint_chunk_budget(
             f"features/{CONFIG_FILENAME} needs the subsystem.",
         )
 
+    # A director-bound override lifts the file and subsystem caps for one named
+    # chunk. It never lifts the invariant-class cap above, and an override whose
+    # decision is missing or unbound is itself a FAIL, so the caps stay enforced.
+    override, override_problem = budget_override(f, chunk.slug, config)
+    if override_problem:
+        report.add("FAIL", f, "budget-override-unbound", override_problem + ".")
+    overridden = set(override.get("axes", [])) if override else set()
+    if override:
+        report.add(
+            "WARN", f, "budget-override-applied",
+            f"budget caps lifted for axes {sorted(overridden)} by decisions.md "
+            f"{override.get('decision_date')} ({override.get('decision_tag')}); weighs "
+            f"{weighted:g} files across {len(touched)} subsystems {sorted(touched)}.",
+        )
+
     files_cap, files_target = budget.get("files_cap"), budget.get("files_target")
-    if files_cap is not None and weighted > files_cap:
+    if "files" in overridden:
+        pass
+    elif files_cap is not None and weighted > files_cap:
         report.add(
             cap_severity, f, "budget-files-over-cap",
             f"Owns weighs {weighted:g} files (cap {files_cap}); docs count 0 and tests "
@@ -912,12 +979,15 @@ def _lint_chunk_budget(
         )
 
     subs_cap, subs_target = budget.get("subsystems_cap"), budget.get("subsystems_target")
-    if subs_cap is not None and len(touched) > subs_cap:
+    if "subsystems" in overridden:
+        pass
+    elif subs_cap is not None and len(touched) > subs_cap:
         report.add(
             cap_severity, f, "budget-subsystems-over-cap",
             f"crosses {len(touched)} subsystems (cap {subs_cap}): {sorted(touched)}. "
-            "No exemption exists on this axis — the chunk must split. Crossing this "
-            "many is a sign it carries an undocumented cross-layer contract.",
+            "Split the chunk: crossing this many is a sign it carries an undocumented "
+            "cross-layer contract. The only exemption is a director-bound "
+            "`budget_overrides` entry in lint-config.json.",
         )
     elif subs_target is not None and len(touched) > subs_target:
         report.add(

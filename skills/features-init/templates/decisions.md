@@ -32,7 +32,7 @@ Append-only cross-session arbitration record. Keeps us from re-litigating the sa
 
 ## Archived (superseded / obsolete)
 
-_Entries here are kept for history and do NOT bind. A `superseded` entry names the bound entry that replaced it; an `obsolete` entry states the decision no longer applies. Nothing in this section is authoritative — scanners skip it._
+_Entries here are kept for history and do not bind. A `superseded` entry names the bound entry that replaced it; an `obsolete` entry states the decision no longer applies. Nothing in this section is authoritative — scanners skip it._
 
 ## YYYY-MM-DD — <short title of a retired decision>
 

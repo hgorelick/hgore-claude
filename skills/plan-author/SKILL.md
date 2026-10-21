@@ -1,12 +1,12 @@
 ---
 name: plan-author
-description: Writes or rewrites one per-chunk implementation plan under `features/<feature>/implementation/` (or `.scratch/`), applying structural lint, brief-conformance, ground-truth verification, and self-prosecution at write time rather than review time. Run once per cycle, then `/plan-review-v2`. Sister to `/brief-author` and `/engineering-plan-author`.
+description: Writes or rewrites one per-chunk implementation plan under `features/<feature>/implementation/` (or `.scratch/`), applying structural lint, brief-conformance, and ground-truth verification at write time rather than review time. Run once per cycle, then `/plan-review-v2`. Sister to `/brief-author` and `/engineering-plan-author`.
 user-invocable: true
 ---
 
 # Chunk plan author
 
-Produces or rewrites a per-chunk implementation plan. This is the layer where `/plan-review-v2` thrash concentrates: 28 findings in a single round, 5 user decisions and 13 orchestrator batches, 563-line plan files. Front-loading verification and self-prosecution at write time is supposed to land the plan at `/plan-review-v2` with single-digit findings, not five rounds of arbitration.
+Produces or rewrites a per-chunk implementation plan. This is the layer where `/plan-review-v2` thrash concentrates most. Front-loading verification at write time is supposed to land the plan at `/plan-review-v2` with single-digit findings, not five rounds of arbitration.
 
 ## Inputs
 
@@ -14,7 +14,7 @@ Produces or rewrites a per-chunk implementation plan. This is the layer where `/
   - `<feature>/<chunk-slug>` — the chunk plan to author. Resolves to `<plan-root>/implementation/<NN>-<chunk-slug>.md` (the `<NN>-` creation-index prefix is auto-assigned — see [Creation index](#creation-index)); a bare `<chunk-slug>` matches an existing file by globbing `<chunk-slug>.md` or `[0-9]*-<chunk-slug>.md`. Required (unless free-standing path is given).
   - `<feature>/<track>/<chunk-slug>` — a chunk of a **tracked** feature (one whose engineering plans live under `features/<feature>/plans/<track>/`). See below.
   - OR `<absolute-or-relative-path>.md` — for `.scratch/` plans or other locations.
-  - `--draft` — quick-exploration mode; skip Plan-lint, Ground-truth audit, and Self-prosecution. The Concern gate STILL runs in `--draft` mode (self-disclosed multi-concern bundling is a fatal scope error).
+  - `--draft` — quick-exploration mode; skip Plan-lint, Ground-truth audit, and the Prose-Density gate. The Concern gate STILL runs in `--draft` mode (self-disclosed multi-concern bundling is a fatal scope error).
   - `--no-worktree` — (when your project provides a worktree bootstrap script) skip **Plan-worktree provisioning** and author in the current checkout. Use when you deliberately want the plan written in place — e.g. you are already set up in the tree you want it to land in, or you are consciously not using a per-plan branch.
 
 **The author runs once per cycle.** It produces the first draft; the next step in the cycle is to run `/plan-review-v2`, and the session agent then applies its findings — plus your blocker resolutions — directly to the chunk plan. The author is not re-invoked to apply changes. There is no `--rewrite` flag. When the target chunk plan already exists on disk or its author sidecar is present, invoke `/plan-author <feature>/<chunk-slug>` again only for an explicit clean-slate re-author (ask in plain language); that fresh run treats the existing file as a carry-forward constraint (see Source ingest), reuses the creation index, and does not re-introduce a defect class the user already closed.
@@ -63,7 +63,7 @@ Implementation plans are written to disk with a **creation-index filename prefix
 
 ```
 State load (deterministic; ~5 seconds)
-  ├─ mkdir -p ~/.claude/cache/author-state (Write does NOT auto-create parents;
+  ├─ mkdir -p ~/.claude/cache/author-state (Write does not auto-create parents;
   │   the reviewer-side machinery only creates ~/.claude/cache/review-state)
   ├─ Read author sidecar at ~/.claude/cache/author-state/<slug>.json
   ├─ Read review state at ~/.claude/cache/review-state/<slug>.json (warm carry-forward)
@@ -84,10 +84,14 @@ Plan-worktree provisioning (when a bootstrap script exists; deterministic; plain
 
 Source ingest (deterministic; ~60 seconds — runs inside the plan worktree when provisioned)
   ├─ Read brief.md (HARD-blocking)
-  ├─ Read engineering-plan.md (HARD-blocking, AND must be at CLOSED status — author skill refuses
-  │   to run if engineering-plan-author sidecar shows last verdict was APPROVED or NEEDS_USER_INPUT)
+  ├─ Read engineering-plan.md TARGETED (HARD-blocking, AND must be at CLOSED status — author skill refuses
+  │   to run if engineering-plan-author sidecar shows last verdict was APPROVED or NEEDS_USER_INPUT);
+  │   large EP → heading-map grep + section-range Reads of the authority sections, not a full-file Read
   ├─ Locate THIS chunk's row in the chunk index; extract description and row index
   ├─ Read decisions.md (every entry; chunk plans cite decisions, never inline rationale)
+  ├─ Read residuals.md beside the engineering plan, when present: the open rows under this chunk's
+  │   heading, the Plan-wide rows naming it, and the Manual gates rows of any gate this chunk's PR
+  │   is the first to exercise — each one is disposed in §Carried residuals
   ├─ Read existing chunk plan (warm mode)
   ├─ Read every file the chunk's "Read first" list cites (the chunk's read-set)
   ├─ Read CLAUDE.md, MEMORY.md, project memory
@@ -99,15 +103,14 @@ Concern gate (deterministic — HARD-blocking unless carry-forward applies)
   ├─ Apply ONE structural check against the description:
   │     - Self-disclosure: /\b\d+-concern\b|\bN-concern\b|\bbundle\b|\bbundling\b/i
   ├─ No match → concern_gate_status = "passed"; proceed to Draft. Semantic concern judgment
-  │   happens in Self-prosecution (the ai-development persona's halved-work test); the
-  │   deterministic gate intentionally does NOT pattern-match conjunctions, comma lists, or
+  │   happens in /plan-review-v2 (the halved-work test); the deterministic gate intentionally does not pattern-match conjunctions, comma lists, or
   │   multi-clause descriptions, which fire false-positives on legitimate prose
   │   (e.g., "extract helper used in 12 sites and migrate callsites" is one concern but
   │   contains " and "; "add fieldA, fieldB, fieldC to User model" is one schema change).
   ├─ Match → consult carry-forward (see "Concern-gate carry-forward consultation" below)
   │   BEFORE refusing. If carry-forward applies, set concern_gate_status = "carried_forward",
   │   log the source, and proceed.
-  └─ Match AND no carry-forward applies → REFUSE with class CONCERN_GATE_FAILED + the
+  └─ Match AND no carry-forward applies → refuse with class CONCERN_GATE_FAILED + the
       three actionable resolution paths (chunk-index rewrite preferred, decisions-closure row,
       reviewer re-run). The verdict surfaces them; the user picks one.
 
@@ -119,12 +122,12 @@ Draft (LLM judgment; main thread)
   ├─ §Kill criteria states ≥1 falsifiable stop condition
   ├─ §Owns enumerates files the chunk owns; every owned file has a one-line description
   ├─ §Contracts changed lists new types/functions/schema-fields/operations the chunk introduces
-  ├─ §Tests to add describes test cases by behavior + assertion shape (NEVER pre-commit to test paths
+  ├─ §Tests to add describes test cases by behavior + assertion shape (never pre-commit to test paths
   │   per `P-CHUNK-TEST-PATHS`)
   ├─ §Acceptance criteria is verifiable (npm test passes, npm run typecheck passes, specific commands)
   ├─ §Review checklist is short — calls out the load-bearing things a reviewer must verify
   ├─ §Out of scope cites decisions.md entries that defer adjacent work
-  └─ Emit first draft to in-memory buffer (NOT yet written to disk)
+  └─ Emit first draft to in-memory buffer (not yet written to disk)
 
 Brief-conformance gate (mandatory when parent feature exists; HARD-blocking; runs BEFORE Plan-lint;
   │   SKIPPED for .scratch/ plans)
@@ -153,21 +156,8 @@ Ground-truth audit (`_author-common/ground-truth-protocol.md`)
   ├─ V5 — external API shape claims (rare at chunk-plan layer; usually project-wrapper level)
   └─ Apply outcomes; write sidecar audit log
 
-Self-prosecution (`_author-common/self-prosecution-protocol.md`)
-  ├─ Spawn 5 persona agents in parallel:
-  │     - backend OR frontend (depending on chunk's Owns set: backend/ vs mobile/ heavy)
-  │     - architecture
-  │     - testing
-  │     - security
-  │     - ai-development
-  ├─ Each runs the premise-interrogation sub-pass (against the chunk's premises) +
-  │   the standard-prosecution sub-pass
-  ├─ Consolidate findings; apply auto-fixable
-  ├─ Run post-fix premise verification on orchestrator-rewritten prose
-  └─ Classify residuals
-
-Prose-Density gate (deterministic — runs unconditionally after Self-prosecution; skipped only in --draft)
-  ├─ Compute three sub-metrics over the post-self-prosecution draft AS IT WILL BE WRITTEN TO DISK:
+Prose-Density gate (deterministic — runs unconditionally after Ground-truth audit; skipped only in --draft)
+  ├─ Compute three sub-metrics over the draft AS IT WILL BE WRITTEN TO DISK:
   │     - bytes_per_line_avg across §Conventions + §Tests to add + §Acceptance criteria
   │     - bullet_word_count_max anywhere in the document
   │     - parenthetical_nesting_depth_max anywhere in the document
@@ -183,7 +173,7 @@ Verdict emission (two-state; the plan write lands inside the plan worktree when 
   └─ NEEDS_USER_INPUT: write partial draft with `Status: needs-user-input` and inline `## Pending blockers` + persist sidecar (incl. creation_index) + render verdict
 ```
 
-In `--draft` mode the Plan-lint, Ground-truth audit, and Self-prosecution stages are skipped. The Concern gate STILL runs even in `--draft` (self-disclosed multi-concern bundling is a fatal scope error that does not get to defer behind the flag).
+In `--draft` mode the Plan-lint, Ground-truth audit, and Prose-Density gate stages are skipped. The Concern gate STILL runs even in `--draft` (self-disclosed multi-concern bundling is a fatal scope error that does not get to defer behind the flag).
 
 ---
 
@@ -206,7 +196,6 @@ Read the author sidecar. Schema:
   },
   "authoring_mode": "ship | draft",
   "ground_truth_at": "<ISO 8601 UTC>",
-  "self_prosecution_at": "<ISO 8601 UTC>",
   "invocation_number": <int>,
   "last_plan_sha256": "<hex>",
   "concern_gate_status": "passed | refused | skipped | carried_forward",
@@ -229,8 +218,6 @@ Read the author sidecar. Schema:
   "introduced_identifiers": [...],
   "ground_truth_model": "<model the verification batches ran on — haiku unless inline>",
   "ground_truth_log": [...],
-  "persona_model": "<model the self-prosecution personas ran on — sonnet per the pin>",
-  "self_prosecution_findings": [...],
   "prose_density": {
     "ran": true | false,
     "bytes_per_line_avg": <float>,
@@ -250,17 +237,6 @@ Read the author sidecar. Schema:
     "verdict": "passed" | "excess" | "carried_forward" | "skipped",
     "skipped_reason": "--draft" | null
   },
-  "exclusion_challenges": [
-    {
-      "persona": "<persona_name>",
-      "finding_id": "<f1>",
-      "challenged_kind": "ground_truth_log" | "introduced_identifiers",
-      "challenged_entry": "<verbatim entry the persona rebutted>",
-      "challenge_evidence": "<path:line + verbatim quote the persona observed>",
-      "disposition": "upheld" | "rejected" | "malformed",
-      "adjudication_evidence": "<path:line the orchestrator re-verified against, or null>"
-    }
-  ],
   "conformance_gate_model": "<model pinned for the Brief-conformance gate, or null if the gate did not run>",
   "authoring_residual": [...],
   "prior_blockers": [
@@ -286,51 +262,26 @@ Read the author sidecar. Schema:
 }
 ```
 
-`prior_blockers` / `recently_resolved_blockers` mirror the reviewer state schema in `~/.claude/cache/review-state/` so `/explain-blockers` parses author-state with the same parser. `CONCERN_GATE_FAILED` blockers land in `prior_blockers` alongside the universal classes (`STABLE_DISAGREEMENT`, `OPEN_QUESTION`, `FIX_INTRODUCED_PREMISE_INVERSION`, `STRUCTURAL_LINT_FAILED`, `REPO_STATE_DRIFT`). Only HIGH+ findings land here; LOW findings under the polish floor stay in `authoring_residual`. `DRAFT_EMITTED` is set when `--draft` is passed; Plan-lint, Ground-truth audit, and Self-prosecution are skipped, the chunk plan IS written to disk with NO `Status:` frontmatter, the sidecar's `authoring_mode: "draft"` carries the load-bearing draft signal that downstream skills consult (authoring without `--draft` produces a hardened plan; the author is not re-run to harden). `NEEDS_USER_INPUT` is set when one or more HIGH+ blockers remain; the partially-improved chunk plan IS written to disk with frontmatter `Status: needs-user-input` AND an inline `## Pending blockers` section listing each unresolved finding verbatim (so the user knows what to resolve; the session agent then applies the resolutions directly to the plan and clears the `Status:` line — the author is not re-invoked).
+`prior_blockers` / `recently_resolved_blockers` mirror the reviewer state schema in `~/.claude/cache/review-state/` so `/explain-blockers` parses author-state with the same parser. `CONCERN_GATE_FAILED` blockers land in `prior_blockers` alongside the universal classes (`OPEN_QUESTION`, `FIX_INTRODUCED_PREMISE_INVERSION`, `STRUCTURAL_LINT_FAILED`, `REPO_STATE_DRIFT`). Only HIGH+ findings land here; LOW findings under the polish floor stay in `authoring_residual`. `DRAFT_EMITTED` is set when `--draft` is passed; Plan-lint, Ground-truth audit, and the Prose-Density gate are skipped, the chunk plan IS written to disk with NO `Status:` frontmatter, the sidecar's `authoring_mode: "draft"` carries the load-bearing draft signal that downstream skills consult (authoring without `--draft` produces a hardened plan; the author is not re-run to harden). `NEEDS_USER_INPUT` is set when one or more HIGH+ blockers remain; the partially-improved chunk plan IS written to disk with frontmatter `Status: needs-user-input` AND an inline `## Pending blockers` section listing each unresolved finding verbatim (so the user knows what to resolve; the session agent then applies the resolutions directly to the plan and clears the `Status:` line — the author is not re-invoked).
 
 Also read the review-state at `~/.claude/cache/review-state/<slug>.json`. Its `recently_resolved_blockers` list is warm-mode carry-forward — re-introducing a defect class the user closed is `FIX_INTRODUCED_PREMISE_INVERSION`.
 
-Also read the engineering-plan-author sidecar `~/.claude/cache/author-state/<ep-slug>.json`. **The chunk-plan author refuses to run if the engineering-plan-author's last `verdict` is not `CLOSED`.** Per the engineering-plan-review-v2 verdict semantics, `APPROVED` means the engineering plan is shape-correct but cross-chunk decisions remain undecided — authoring chunk plans against an APPROVED engineering plan re-introduces every IMPLEMENTABILITY_GAP into the chunk, which is exactly the thrash this skill exists to prevent.
+Also read the engineering-plan-author sidecar `~/.claude/cache/author-state/<ep-slug>.json`. **The chunk-plan author refuses to run if the engineering-plan-author's last `verdict` is not `CLOSED`.** Per the engineering-plan-review-v2 verdict semantics, `APPROVED` means the engineering plan is shape-correct but cross-chunk decisions remain undecided — authoring chunk plans against an APPROVED engineering plan re-introduces every IMPLEMENTABILITY_GAP into the chunk, which is exactly the thrash this skill exists to prevent. Load its `introduced_identifiers` — the EP's distilled cross-chunk contract surface (the type, table, flag, enum, and shared-module-file names the engineering plan introduces). This list is authoritative for cross-chunk contracts and is what makes the targeted engineering-plan read in Source ingest safe: the chunk plan honors every contract without ingesting sibling-chunk prose. A contract this list names that the sections you read do not cover is the one trigger for widening the read.
 
 ---
 
 ## Plan-worktree provisioning (when your project provides a worktree bootstrap script; runs after State load, before Source ingest)
 
-When your project provides a worktree bootstrap script, the chunk plan is authored inside a **lightweight, per-plan worktree** off `origin/main`, not in the primary checkout. Plan authoring only ever writes markdown (the plan file), so the worktree is a plain `git worktree add` — it does **NOT** use the bootstrap script and provisions **no** dev-services stack, dependencies, or seed data (that heavy path is `/execute-plan`'s, for code that runs tests). The worktree and its branch are named for this chunk plan's slug with a `-plan` suffix, so the authoring branch pairs with `/execute-plan`'s `<slug>` implementation branch and the two never collide. This keeps the primary checkout clean and lets parallel `/plan-author` sessions run without racing on the shared tree.
+Follows `~/.claude/skills/_author-common/authoring-worktree.md` — the same convention `/brief-author` and `/engineering-plan-author` apply at their layers.
 
-The provisioning happens after State load (which only touches the global `~/.claude/cache` sidecars) and before Source ingest, because Source ingest reads the feature's authority stack (`brief.md` / `engineering-plan.md` / `decisions.md`) and must resolve it inside the worktree when those artifacts are already on `main`, or from the invocation checkout when they are not yet merged (see the cold-create fallback).
-
-### When it runs
-
-Provisioning runs unless ANY of the following holds, in which case this stage is a no-op and authoring proceeds **in place** (record the reason in the sidecar and verdict):
-
-- **`--no-worktree` was passed.**
-- **The plan is a `.scratch/<name>.md` plan** — `.scratch/` is gitignored, so it has no git home to put on a branch. (`fixes/<name>.md` plans ARE git-tracked, so they DO get a plan worktree.)
-- **Already inside a linked worktree** — `git rev-parse --git-dir` differs from `git rev-parse --git-common-dir`. The session is already isolated in some `.worktrees/<name>`; write the plan there rather than nesting a worktree in a worktree.
-- **No worktree bootstrap script** — no executable bootstrap script exists at the repo root (`git rev-parse --show-toplevel`). This skill is global; the whole stage is a no-op elsewhere.
-
-### Worktree identity
-
-Deterministic, per-plan (one worktree per chunk plan, named for the plan's prefix-free slug — the same slug `/execute-plan` uses for its branch — plus a `-plan` suffix). Let `MAIN_ROOT` = `git rev-parse --show-toplevel`, and `SLUG` = the chunk's prefix-free slug (the H1 / `**Slug:**` slug, NOT the `NN-` filename prefix).
-
-- **`features/<feature>/…` plan (flat or tracked):** `WT_NAME` = `BRANCH` = `<SLUG>-plan`.
-- **`fixes/<name>.md` plan:** `WT_NAME` = `BRANCH` = `<name>-plan` (the plan's basename slug).
-- `WT_PATH` = `$MAIN_ROOT/.worktrees/$WT_NAME`.
-
-The `-plan` suffix keeps this worktree and branch distinct from `/execute-plan`'s implementation `<SLUG>` worktree/branch, so authoring a plan and implementing it never collide.
-
-### Steps
-
-1. **Reuse guard.** If `$WT_PATH` already exists:
-   - its checked-out branch is `$BRANCH` (`<SLUG>-plan`) → **adopt it**: re-anchor to `$WT_PATH`, skip creation. This is a re-author of the same chunk plan.
-   - any other branch → REFUSE `PLAN_WORKTREE_COLLISION` (something else owns that path; the user resolves it — e.g. `/cleanup-worktree <WT_NAME>`).
-2. **Sync + pin the base (fresh create only).** `git -C "$MAIN_ROOT" fetch origin main`. Pin the branch to `origin/main` explicitly rather than forking off the shared checkout's current HEAD (the shared-tree branch-creation race): `git -C "$MAIN_ROOT" branch "$BRANCH" origin/main`. If `$BRANCH` already exists with no worktree (a leftover from an aborted run), reuse it; otherwise the branch is live elsewhere → REFUSE `PLAN_BRANCH_EXISTS`.
-3. **Create the worktree.** `git -C "$MAIN_ROOT" worktree add "$WT_PATH" "$BRANCH"`. Plain and fast — no bootstrap script, no DB/deps.
-4. **Re-anchor.** Set the working directory to `$WT_PATH` for Source ingest and every stage below. All authority-stack reads, read-set reads, sibling-plan reads, the Brief-conformance gate's `{brief_path}`/`{decisions_path}` substitutions, and the final plan write resolve inside `$WT_PATH`. The sidecar (`~/.claude/cache/author-state/<slug>.json`), the DRAFT materialization (`~/.claude/cache/author-state/<slug>-DRAFT.md`), and the Plan-lint temp (`/tmp/<slug>-draft-<timestamp>.md`) keep their absolute paths — they are outside the repo and unaffected.
-
-### Authority-stack presence (cold-create fallback)
-
-A per-plan worktree is a fresh branch off `origin/main`, so it carries the authority stack only when `brief.md` / `engineering-plan.md` / `decisions.md` are already merged to `main`. When they are not (authored in place by the sister skills and not yet merged), do NOT fail the Source-ingest hard requirements: read the authority stack from the **invocation checkout** by absolute path, still write the chunk plan into the worktree, and surface a SOFT note in the verdict — brief/EP/decisions should land on `main` (or ride along in this plan's PR) so the plan is reviewable against its real upstream. Record `plan_worktree.authority_stack_from: "invocation-checkout (cold-create fallback)"`. Sibling chunk plans authored on their own `-plan` branches are visible here only once merged to `main`; an unmerged sibling this plan references is read from the invocation checkout the same way, or surfaced as a SOFT note if absent. (Mirror of `/execute-plan`'s not-yet-merged plan-file handling.)
+- **Extra no-op condition beyond that file's universal three.** The plan is a `.scratch/<name>.md` plan — `.scratch/` is gitignored, so it has no git home to put on a branch. (`fixes/<name>.md` plans ARE git-tracked, so they DO get a plan worktree.)
+- **Worktree identity.** Deterministic, per-plan (one worktree per chunk plan, named for the plan's prefix-free slug — the same slug `/execute-plan` uses for its branch — plus a `-plan` suffix). Let `SLUG` = the chunk's prefix-free slug (the H1 / `**Slug:**` slug, not the `NN-` filename prefix).
+  - **`features/<feature>/…` plan (flat or tracked):** `WT_NAME` = `BRANCH` = `<SLUG>-plan`.
+  - **`fixes/<name>.md` plan:** `WT_NAME` = `BRANCH` = `<name>-plan` (the plan's basename slug).
+  The `-plan` suffix keeps this worktree and branch distinct from `/execute-plan`'s implementation `<SLUG>` worktree/branch, so authoring a plan and implementing it never collide.
+- **Refusal classes.** Step 1 collision → `PLAN_WORKTREE_COLLISION`. Step 2 branch-exists → `PLAN_BRANCH_EXISTS`.
+- **What re-anchors.** All authority-stack reads, read-set reads, sibling-plan reads, the Brief-conformance gate's `{brief_path}`/`{decisions_path}` substitutions, and the final plan write. The sidecar (`~/.claude/cache/author-state/<slug>.json`), the DRAFT materialization (`~/.claude/cache/author-state/<slug>-DRAFT.md`), and the Plan-lint temp (`/tmp/<slug>-draft-<timestamp>.md`) keep their absolute paths.
+- **Cold-create fallback.** Authority stack is `brief.md` / `engineering-plan.md` / `decisions.md`. Record `plan_worktree.authority_stack_from: "invocation-checkout (cold-create fallback)"`. Sibling chunk plans authored on their own `-plan` branches are visible here only once merged to `main`; an unmerged sibling this plan references is read from the invocation checkout the same way, or surfaced as a SOFT note if absent (mirror of `/execute-plan`'s not-yet-merged plan-file handling).
 
 ### Sidecar `artifact_path`
 
@@ -338,7 +289,7 @@ A per-plan worktree is a fresh branch off `origin/main`, so it carries the autho
 
 ### After authoring
 
-`/plan-author` does NOT commit, push, or open a PR — the plan file simply lands on the `<SLUG>-plan` branch in the worktree. Run `/plan-review-v2` from inside the plan worktree (the plan and its authority stack resolve there), then commit + `/open-pr` when clean. After the plan PR merges, tear the worktree down with `/cleanup-worktree <WT_NAME>` (or `git worktree remove` — the plain worktree has no Postgres stack, so `/cleanup-worktree`'s DB teardown is a guarded no-op for it).
+`/plan-author` does not commit, push, or open a PR — the plan file simply lands on the `<SLUG>-plan` branch in the worktree. Run `/plan-review-v2` from inside the plan worktree (the plan and its authority stack resolve there), then commit + `/open-pr` when clean. After the plan PR merges, tear the worktree down with `/cleanup-worktree <WT_NAME>` (or `git worktree remove` — the plain worktree has no Postgres stack, so `/cleanup-worktree`'s DB teardown is a guarded no-op for it).
 
 ---
 
@@ -353,8 +304,9 @@ Hard requirements:
 Read in this order:
 
 1. `features/<feature>/brief.md` — Goals/Non-goals.
-2. `<plan-root>/engineering-plan.md` — focus on the chunk's row in the chunk index, the dependency graph (which sibling chunks ship before this one), the decisions-closure entries that the chunk relies on, and the invariants the chunk enforces.
+2. `<plan-root>/engineering-plan.md` — **read it targeted, not full-file.** These EPs run 100–290KB; a full-file Read loads ~30–75k tokens to use a fraction. First `grep -nE '^## ' <plan-root>/engineering-plan.md` for the H2 heading-line map and `wc -l` for its length. If it is ≤ ~800 lines, Read it whole — targeting overhead isn't worth it at that size. Otherwise Read only these sections by their `[heading-line, next-H2-line)` ranges — the authority the chunk is written against: `## Goal scope`, `## Brief mapping`, `## Architecture summary`, `## Chunk index`, `## Dependency graph`, `## Decisions closure`, `## Invariants`, `## Enumerations (inherited)`, `## Out of scope`. From them extract this chunk's index row, the dependency graph (which sibling chunks ship before this one), the decisions-closure entries the chunk relies on, and the invariants it enforces. Widen the read to another section only when this chunk's index-row description, an invariant it enforces, or an `introduced_identifiers` entry (loaded at State load) names that section or a contract it defines — a field-precedence rule, a manual gate, a threat. The `introduced_identifiers` list is the authoritative cross-chunk contract surface; a contract it names that the sections above do not cover is the trigger for a wider read, not a blanket full-file fallback.
 3. `features/<feature>/decisions.md` — every entry the chunk plan will cite.
+3a. `<plan-root>/residuals.md`, when present — the carried review findings this chunk owns (`features/README.md` § Carried residuals). Every open row under this chunk's heading, every Plan-wide row naming it, and every Manual gates row for a gate this chunk's PR first exercises gets a row in §Carried residuals.
 4. Existing chunk plan (when re-authoring) — current §Owns, §Contracts, etc. are a carry-forward constraint. A mid-cycle `Status: needs-user-input` plan is resolved by the session agent applying blocker resolutions directly, not by re-running this skill.
 5. Every file in the chunk's planned "Read first" list — the implementer's read-set is the chunk's anchor surface; the author must have read all of it.
 6. `CLAUDE.md` (project conventions, business rules); `MEMORY.md` + relevant project memory.
@@ -370,22 +322,21 @@ Build:
 
 ## Concern gate
 
-Deterministic check against the chunk's description, extracted from the engineering-plan chunk-index row matching this slug (located in the Source-ingest stage). The gate runs before Draft. Only ONE pattern triggers refusal — self-disclosure. Concern judgment otherwise is semantic, performed by the ai-development persona's halved-work test in Self-prosecution against the drafted Goal sentence and §Owns set.
+Deterministic check against the chunk's description, extracted from the engineering-plan chunk-index row matching this slug (located in the Source-ingest stage). The gate runs before Draft. Only ONE pattern triggers refusal — self-disclosure. Concern judgment otherwise is semantic: `/plan-review-v2` applies the halved-work test to the drafted Goal sentence and §Owns set.
 
 ### Refusal pattern (match invokes carry-forward consultation; absent carry-forward, the gate refuses)
 
 **Self-disclosure of bundling.** Description matches `/\b\d+-concern\b|\bN-concern\b|\bbundle\b|\bbundling\b/i`. Example: "Orphan-cleanup hardening (4-concern bundle)". This is the author actively admitting the chunk is multi-concern; no false-positive case exists for an author writing "this is a 4-concern bundle" while meaning a single chunk.
 
-### Patterns NOT enforced by this gate
+### Patterns not enforced by this gate
 
-The earlier version of this skill enforced four additional syntactic patterns as auto-refuse triggers: ` AND ` conjunctions, three+ comma-separated noun phrases, `+ <noun> + <noun>` separators, and ≥2 independent clauses. They were dropped. Each had high false-positive rates on legitimate prose:
+` AND ` conjunctions, comma-separated noun phrases, `+`-separators, and multi-clause descriptions do not auto-refuse — each has a high false-positive rate on legitimate prose:
 
 - "Extract helper used in 12 sites and migrate callsites" is one concern (the migration is incomplete without the extraction).
 - "Add fieldA, fieldB, fieldC to the User model" is one schema change with three named columns.
-- "Refactor X to use Y and update its callers" is one concern (the rewrite is incomplete without the callsite migration).
 - "Schema migration: drop column X; backfill column Y; add index Z" describes one mechanical change with three named ripples.
 
-Concern judgment for these cases is semantic, not syntactic. The ai-development persona evaluates every chunk in Self-prosecution with the **halved-work test**: "if you halved the work in §Owns, would the other half still be a coherent shippable thing?" If yes → multi-concern, surface a finding. If no → one concern, proceed. The persona runs on every chunk regardless of pattern matches; explicit syntactic detection is not needed because the persona reads the actual draft and judges semantically.
+Concern judgment for these cases is semantic, not syntactic. Apply the **halved-work test** while drafting (see Drafting rules). `/plan-review-v2` runs it independently on every chunk.
 
 ### Carry-forward consultation
 
@@ -394,7 +345,7 @@ Run only on a self-disclosure match. The decision is deterministic: carry-forwar
 1. **Engineering-plan reviewer state.** Read `~/.claude/cache/review-state/<ep-slug>.json`. In `recently_resolved_blockers`, find an entry where ALL of:
    - `path_or_section` substring-matches one of: the chunk slug; the chunk-index row's verbatim description; or `chunk-index row N` where N is the row's index position.
    - `blocker_class_when_resolved` is one of `CONCERN_GATE_FAILED`, `CHUNK_BUNDLE`, `MULTI_CONCERN`, `CONCERN_FACTORING` — OR `summary` contains both a concern-family keyword (`bundle`, `concern`, `factoring`) and a resolution-direction keyword (`accept`, `bound`, `keep`, `retain`, `reaffirm`).
-   - `carry_forward_until_round >= current_invocation_number` (cross-side number-line mapping per `_author-common/self-prosecution-protocol.md`).
+   - `carry_forward_until_round >= current_invocation_number` (cross-side number-line mapping per `_author-common/principles.md` § Author invocation vs reviewer round).
 
 2. **Engineering-plan-author state.** Read `~/.claude/cache/author-state/<ep-slug>.json`. Apply the same three-condition match against ITS `recently_resolved_blockers`.
 
@@ -423,7 +374,7 @@ Mirror this section template:
 
 **Slug:** `<chunk-slug>`
 **Feature:** <feature>
-<!-- Status frontmatter is OPTIONAL and binary. Set to `needs-user-input` ONLY when the chunk plan is mid-cycle (auto-managed by /plan-author NEEDS_USER_INPUT path). Otherwise omit entirely. Lifecycle states (in-progress, merged, verified) are derived from branch / PR / merge state, not frontmatter. -->
+<!-- Status frontmatter is OPTIONAL and binary. Set to `needs-user-input` only when the chunk plan is mid-cycle (auto-managed by /plan-author NEEDS_USER_INPUT path). Otherwise omit entirely. Lifecycle states (in-progress, merged, verified) are derived from branch / PR / merge state, not frontmatter. -->
 <!-- Status: needs-user-input -->  <!-- only when mid-cycle -->
 
 **PR:** —
@@ -466,7 +417,7 @@ Mirror this section template:
 - ...
 
 ### Tests to add
-- `<behavior + assertion shape>` — <NEVER a literal test path; describe the test by what it asserts>
+- `<behavior + assertion shape>` — <never a literal test path; describe the test by what it asserts>
 - ...
 
 ### Invariant classes touched
@@ -497,6 +448,14 @@ section, as does any condition that would abandon the whole feature.>
 - [ ] <load-bearing thing the reviewer must hand-verify>
 - ...
 
+## Carried residuals
+
+<Only when residuals.md has open rows for this chunk; omit the section otherwise.>
+
+| Residual | Disposition |
+|---|---|
+| <row text, verbatim> | <fixed — §<section> \| settled — <EP §heading or decisions.md entry> \| moved — <owner, per decisions.md entry>> |
+
 ## Out of scope
 
 | Item | Where instead |
@@ -506,7 +465,7 @@ section, as does any condition that would abandon the whole feature.>
 
 ### Drafting rules — chunk-plan layer
 
-- **Goal sentence is ONE concern.** Apply the halved-work test: if you halved the work in §Owns, would the other half still be a coherent shippable thing? If yes, the chunk is multi-concern; split it. Conjunctions in the Goal sentence are NOT a refusal trigger — "extract helper used in 12 sites and migrate callsites" is one concern (the migration is incomplete without the extraction); "add field X and the test that proves X" is one concern (the test is not separate work). The halved-work test is what matters, not the surface syntax.
+- **Goal sentence is ONE concern.** Apply the halved-work test: if you halved the work in §Owns, would the other half still be a coherent shippable thing? If yes, the chunk is multi-concern; split it. Conjunctions in the Goal sentence are not a refusal trigger — "extract helper used in 12 sites and migrate callsites" is one concern (the migration is incomplete without the extraction); "add field X and the test that proves X" is one concern (the test is not separate work). The halved-work test is what matters, not the surface syntax.
 - **Context pack "Read first" is honest.** Every file listed is one the implementer truly must read; gratuitous additions just dilute attention.
 - **Conventions are byte-format pinned OR cite an existing pattern.** Conventions like "stderr regex format `^abort: ...`" or "audit-row write inside `prisma.$transaction(async (tx) => { ... })`" are byte-pinned and testable. Conventions like "use good error handling" are useless.
 - **§Owns describes file purpose, not implementation steps.** "X.ts owns the orphan-deletion script" is good. "X.ts step 1: parse args; step 2: query orphans; step 3: ..." is implementation prose that drifts as code is written. Steps go in the implementer's head, not the plan body.
@@ -523,18 +482,19 @@ section, as does any condition that would abandon the whole feature.>
 - **§Kill criteria is written before the work, or it is worthless.** Ask what you could learn mid-chunk that would mean this plan is wrong — not "this might be slow" but the threshold past which slow means re-planning. Each criterion is falsifiable and checkable early: a threshold, a named test, a gate, a command. The value is entirely in having pre-committed, because the moment the condition actually fires is the moment sunk cost makes it hardest to call.
   Do not restate risks here. A risk has a mitigation you intend to apply; a kill criterion has none, because it means the plan needs rewriting. A condition that would abandon the whole feature rather than this chunk belongs in the engineering plan's Risks section instead.
 - **§Review checklist is short.** 5-15 items. The list calls out load-bearing things; the implementer's full diff has many other lines that don't need surfacing.
-- **§Out of scope cites decisions.** If the chunk explicitly does NOT do something the brief allows, cite the decisions.md entry that bound the deferral.
+- **§Out of scope cites decisions.** If the chunk explicitly does not do something the brief allows, cite the decisions.md entry that bound the deferral.
+- **§Carried residuals disposes every row it owns.** Each open residuals.md row for this chunk is fixed in the plan (cite the section that now does it), already settled (cite the engineering-plan section or decisions.md entry, and check the citation really answers the row), or moved to the owner a bound decision names. A row is never dropped. Tick each disposed row in residuals.md in the plan worktree, so the ticks ride in the plan's PR.
 - **No archaeological prose.** No "the original plan said X but actually Y", no "round-3 review changed this", no "see addendum E". Per `_review-common/principles.md` plan style.
 - **No persona-attribution headers.** One document, one voice.
 - **No invented test infrastructure.** If the chunk's tests need a helper, either (a) the helper exists in a sibling test file (verify and cite), (b) the helper is introduced by THIS chunk (add to §Contracts changed), or (c) the test bullet describes the inline pattern verbatim (e.g., the `vi.spyOn(console, 'error')` template).
 - **Diagnostic byte-formats live in §Conventions.** If the chunk's tests assert byte-exact regex on stderr, the regex template is pinned in §Conventions once, not duplicated per test bullet.
-- **Proactive convention extraction (≥3 same-shape rule).** When drafting §Tests, §Owns, or §Acceptance criteria, if you find yourself writing the **same structural pattern across 3+ bullets**, extract the pattern to §Conventions before continuing. Examples of structural patterns that MUST be extracted at the third recurrence:
+- **Proactive convention extraction (≥3 same-shape rule).** When drafting §Tests, §Owns, or §Acceptance criteria, if you find yourself writing the **same structural pattern across 3+ bullets**, extract the pattern to §Conventions before continuing. Examples of structural patterns that must be extracted at the third recurrence:
   - The same test setup invariant (e.g., `vi.spyOn(console, 'error').mockImplementation(...)` in 3+ test bullets) → extract as `Convention: stderr-suppression in tests using <pattern>`.
   - The same trap-row idiom in 3+ test setups (e.g., "insert a row whose deletion would violate FK constraint to assert the cleanup script aborts") → extract as `Convention: trap-row idiom for <invariant under test>`.
   - The same byte-exact diagnostic format in 3+ assertions (e.g., `expect(stderr).toMatch(/^abort: cannot proceed: <reason>/)` with shared prefix) → extract as `Convention: abort-stderr regex template`.
   - The same cleanup ordering across 3+ §Owns descriptions → extract as `Convention: cleanup ordering for <resource class>`.
   Without proactive extraction, the same pattern is restated 3+ times in the plan body — exactly the duplication that drives the "≥3 same-shape fix bullets" pattern at review time. The reviewer's convention-extraction sub-step will fold the duplications back into §Conventions as a fix; doing it at write time saves the round.
-- **Drafted prose must not contradict bound decisions — class-aware.** Before emitting the in-memory draft to Plan-lint, scan §Goal, §Brief link, §Conventions, §Owns, §Contracts changed, §Tests to add, §Acceptance criteria, and §Out of scope for prose that contradicts an entry in `features/<feature>/decisions.md` whose `Status:` is `bound` (only Active-section `bound` entries — a `superseded`/`obsolete` entry in the `## Archived` tail no longer forces a rewrite; per `~/.claude/skills/_review-common/principles.md` § What counts as a bound entry). Per `_review-common/principles.md` § Cross-artifact authority order, the rule is class-aware. **Class B contradictions** (the chunk plan contradicts a bound *wiring* decision — e.g., a bound entry says "use approach X for cross-author dedupe" and the chunk plan's §Tests describes a test that only passes under approach Y): bound decision wins; rewrite to match, OR surface as `OPEN_QUESTION` if the contradiction is a discovery. **Class A contradictions** (the chunk plan's §Owns / §Acceptance / §Tests implements behavior a parent-feature brief Non-goal forbids, even if a bound decision separately committed to it): the **brief wins**. Refuse to emit; surface as `BRIEF_NONGOAL_TRESPASS`. The bound decision is itself the defect. The Brief-conformance gate (which spawns the Brief-conformance Prosecutor against the in-memory draft) is the proactive write-side pair for Class A; the Self-prosecution carry-forward auto-retract handles persona findings reactively.
+- **Drafted prose must not contradict bound decisions — class-aware.** Before emitting the in-memory draft to Plan-lint, scan §Goal, §Brief link, §Conventions, §Owns, §Contracts changed, §Tests to add, §Acceptance criteria, and §Out of scope for prose that contradicts an entry in `features/<feature>/decisions.md` whose `Status:` is `bound` (only Active-section `bound` entries — a `superseded`/`obsolete` entry in the `## Archived` tail no longer forces a rewrite; per `~/.claude/skills/_review-common/principles.md` § What counts as a bound entry). Per `_review-common/principles.md` § Cross-artifact authority order, the rule is class-aware. **Class B contradictions** (the chunk plan contradicts a bound *wiring* decision — e.g., a bound entry says "use approach X for cross-author dedupe" and the chunk plan's §Tests describes a test that only passes under approach Y): bound decision wins; rewrite to match, OR surface as `OPEN_QUESTION` if the contradiction is a discovery. **Class A contradictions** (the chunk plan's §Owns / §Acceptance / §Tests implements behavior a parent-feature brief Non-goal forbids, even if a bound decision separately committed to it): the **brief wins**. Refuse to emit; surface as `BRIEF_NONGOAL_TRESPASS`. The bound decision is itself the defect. The Brief-conformance gate (which spawns the Brief-conformance Prosecutor against the in-memory draft) is the proactive write-side pair for Class A.
 
 ---
 
@@ -586,9 +546,7 @@ Authoring-side equivalent of `/plan-review-v2`'s Stage 1.5 Brief-conformance aud
 
    The `brief_conformance_calibration_examples` list grows over rounds — chunk-plan-layer calibration stays scoped to chunk-plan invocations (not propagated up to engineering-plan invocations) because chunk-plan false positives reflect layer-specific phrasing.
 
-### Why write-side prosecution matters at the chunk-plan layer
-
-A chunk plan that implements a brief Non-goal in §Owns (touching files the Non-goal scopes out) or §Acceptance (committing to outcomes the Non-goal excludes) is structurally wrong even if Plan-lint passes and Self-prosecution finds no in-scope defects. The brief Non-goal is the outermost contract, and a chunk plan implementing against it cascades: the implementer follows the plan, ships the trespass, the trespass propagates into the codebase, and the next feature inherits the precedent.
+A chunk plan implementing a brief Non-goal in §Owns or §Acceptance is structurally wrong even if Plan-lint passes — catching it here prevents the implementer from shipping the trespass into the codebase.
 
 ---
 
@@ -612,7 +570,7 @@ Apply `_author-common/ground-truth-protocol.md`. At the chunk-plan layer:
 
 - **V1 (anchor) is heavy.** Every `path:line` reference, every `§heading` reference, every line-range reference. Substitute symbolic anchors (`<file>:<symbol>` or `§<heading>`) for numeric ones whenever possible — numeric lines drift, symbols don't.
 - **V2 (identifier) is heavy and bimodal.** Every helper / type / constant / schema-field / GraphQL-op reference splits into:
-  - Carve-out 1 — introduced by THIS chunk → record in `introduced_identifiers`, do NOT verify against existing repo (the chunk's contract is to make them exist).
+  - Carve-out 1 — introduced by THIS chunk → record in `introduced_identifiers`, do not verify against existing repo (the chunk's contract is to make them exist).
   - Anchor — must already exist or come from a sibling chunk that owns it (per A-INTRODUCE-vs-RELOCATE) → verify via grep / Read.
 - **V3 (constraint) catches math errors.** "N writer-fence ticks per refresh cycle", "a uniqueness constraint on X", "X happens before Y in source order". Verify by reading the cited file.
 - **V4 (cross-document)** every brief/engineering-plan/decisions/CLAUDE.md citation. Verbatim quote check.
@@ -624,19 +582,9 @@ The volume here is the largest of the three layers — chunk plans typically hav
 
 ---
 
-## Self-prosecution
+## Verdict emission
 
-Spawn 5 persona agents in parallel using the template in `_author-common/self-prosecution-protocol.md`:
-
-- **backend** OR **frontend** — depending on which directory the chunk's §Owns concentrates in. Backend chunks use the backend persona; frontend chunks use the frontend persona. Mixed-stack chunks (rare; usually a sign of multi-concern) get both.
-- **architecture** — system-shape coherence, hidden dependencies, factoring, cross-chunk wiring.
-- **testing** — assertion-shape rigor, test-helper hallucinations, fixture coverage, RED-state ordering, real-DB cleanup conventions. **This persona catches the highest volume of findings at the chunk layer** (per the orphan-cleanup-hardening case study, 14+ findings classed Testing).
-- **security** — auth checks, input validation, secret handling, atomic rollback, P2002/P2025 scrub bindings, cascade-flip dust quantification.
-- **ai-development** — chunk discipline, plan-quality, banned style, byte-format prescriptions vs proscriptions.
-
-Active critical pairs: universal pairs + chunk-plan-specific pairs (`P-CHUNK-TEST-PATHS`, `P-CHUNK-COMMANDS`, `P-CHUNK-SINGLE-CONCERN`, `P-CHUNK-READ-FIRST`).
-
-After consolidation, run post-fix premise verification on orchestrator-rewritten prose. Classify residuals.
+Persona prosecution runs in `/plan-review-v2`'s fresh-context tribunal, not here. Classify any residual gate findings per `_review-common/blocker-classes.md`.
 
 ### Verdict template
 
@@ -663,14 +611,6 @@ After consolidation, run post-fix premise verification on orchestrator-rewritten
 **Verified:** <V>  **Softened:** <S>  **Corrected:** <C>  **Dropped:** <D>  **Restructured:** <R>  **Skipped (carve-out):** <K>
 **Introduced identifiers:** <count> (<comma-separated list, truncated>)
 
-## Self-prosecution
-**Personas:** <persona list>
-**Premise interrogation:** <per-persona pass/fail>
-**Standard findings:** <N total>; <by tier+severity>
-**Fixes applied:** <int>
-**Post-fix premise verification:** <P claims rewritten; Q falsified> → <FIX_INTRODUCED_PREMISE_INVERSION count>
-**Carry-forward consultation:** <skipped because cold | M recently-resolved blockers cross-checked, R re-prosecutions auto-retracted>
-
 ## Prose-Density gate
 **Verdict:** passed | excess | carried_forward | skipped (--draft only)
 **bytes_per_line_avg:** <float> (threshold 200)
@@ -685,7 +625,6 @@ After consolidation, run post-fix premise verification on orchestrator-rewritten
 - [CONCERN_GATE_FAILED] — <triggering phrase>; decomposition required
 - [STRUCTURAL_LINT_FAILED] — <plan-lint defect>
 - [PROSE_DENSITY_EXCESS] — <breached sub-metric(s) + offending bullet/sentence anchor(s)>; split overgrown bullet OR promote nested clauses to peers OR cite a `decisions.md` row arbitrating density
-- [STABLE_DISAGREEMENT] <span> — <one-line>
 - [OPEN_QUESTION] <span> — <one-line>
 - [FIX_INTRODUCED_PREMISE_INVERSION] <span> — <one-line>
 - [REPO_STATE_DRIFT] — git rev-parse HEAD changed mid-authoring; re-invoke
@@ -700,19 +639,18 @@ After consolidation, run post-fix premise verification on orchestrator-rewritten
   - Concern gate passed OR carried_forward.
   - Plan-lint PASS.
   - Ground-truth complete.
-  - All HIGH+CRITICAL self-prosecution findings resolved.
   - Prose-Density gate `passed` OR `carried_forward`. (`skipped` is reachable only in `--draft` mode, which exits via `DRAFT_EMITTED`, not APPROVED; any flow that lands `skipped` at the APPROVED gate is a bug and falls through to `NEEDS_USER_INPUT`.)
   - Tier-2 weight ≤ 4 (polish floor).
-  - No `STABLE_DISAGREEMENT`, `OPEN_QUESTION`, `FIX_INTRODUCED_PREMISE_INVERSION`, `CONCERN_GATE_FAILED`, `STRUCTURAL_LINT_FAILED`, `PROSE_DENSITY_EXCESS`, `REPO_STATE_DRIFT`.
+  - No `OPEN_QUESTION`, `FIX_INTRODUCED_PREMISE_INVERSION`, `CONCERN_GATE_FAILED`, `STRUCTURAL_LINT_FAILED`, `PROSE_DENSITY_EXCESS`, `REPO_STATE_DRIFT`.
 - **NEEDS_USER_INPUT** otherwise.
 
-### Prose-Density gate (deterministic; runs after Self-prosecution; HARD-blocking when triggered)
+### Prose-Density gate (deterministic; runs after Ground-truth audit; HARD-blocking when triggered)
 
-Runs unconditionally after Self-prosecution. The only skip path is `--draft` mode (Self-prosecution itself is skipped, so the post-self-prosecution measurement point does not exist; `prose_density.verdict: "skipped"`). The gate measures the artifact-on-disk's structural quality regardless of how the bloat got there — the failure modes include (a) Self-prosecution accreting fixes into existing bullets in the current run, (b) prior bloat persisting on disk because the session agent's direct fix-edits (which don't re-run this gate) or a clean-slate re-author left it in place, (c) the first Draft writing defensively dense prose to begin with, and (d) user hand-edits. An earlier draft of this gate tied execution to `self_prosecution_fixes_applied >= 1` on the theory that bloat only accretes through fix application; that optimization was wrong because it conflated *how* the bloat arrived with *whether* it is present. The on-disk artifact is the measurement target; provenance is irrelevant. The gate catches an artifact-bloat failure mode that the dropped Byte-budget gate could not target: per-bullet defensive accretion. A chunk plan can pass Plan-lint, Ground-truth audit, and Self-prosecution while individual §Conventions / §Tests to add / §Acceptance criteria bullets balloon into multi-paragraph defensive prose. Length-as-such is downstream of footprint breadth (a 600-line plan for a 12-callsite refactor is legitimate); per-bullet density is a structural-quality property orthogonal to length.
+Runs unconditionally after Ground-truth audit, as the last gate before emission. The only skip path is `--draft` mode (`prose_density.verdict: "skipped"`), because a draft is unhardened by choice. The gate measures the plan in its final on-disk form, whatever put the bloat there: first-Draft defensive density, prior bloat left by the session agent's direct fix-edits or a clean-slate re-author, or user hand-edits. It targets per-bullet defensive accretion, which a length gate cannot see. A chunk plan can pass Plan-lint and Ground-truth audit while single bullets balloon into multi-paragraph defensive prose. Length follows footprint breadth (a 600-line plan for a 12-callsite refactor is legitimate); per-bullet density is a separate structural property.
 
 ### Sub-metrics
 
-Compute three sub-metrics over the post-self-prosecution in-memory draft:
+Compute three sub-metrics over the in-memory draft as it will be written to disk:
 
 - `bytes_per_line_avg` — total bytes in the three canonical prescriptive sections divided by the line count across those three sections. The sections are identified by name regardless of heading level (the template uses `**Conventions / patterns to follow:**` as a bolded sub-label under `## Context pack`, and `### Tests to add` + `### Acceptance criteria` as h3 sub-headings under `## Factoring Contract`): match the `Conventions / patterns to follow:` bold-label, `Tests to add` heading, and `Acceptance criteria` heading wherever they sit. Exclude code-fence blocks (lines between ` ``` ` markers) and markdown table rows — these have legitimate density different from bullet prose.
 - `bullet_word_count_max` — for each bullet (a top-level `- ` or `* ` line plus its continuation lines until the next top-level bullet or section heading), count whitespace-separated words; record the maximum across the document.
@@ -726,7 +664,7 @@ File `PROSE_DENSITY_EXCESS` as a HARD blocker when ANY of:
 - `bullet_word_count_max >= 400`
 - `parenthetical_nesting_depth_max >= 3`
 
-Rationale: a well-factored chunk-plan bullet is one short imperative sentence (~80-150 bytes, ~15-30 words, zero or one parenthetical aside). Two-hundred bytes/line averaged across the prescriptive sections means bullets are multi-sentence on average; 400+ words in any single bullet means a section's worth of prose stuffed under one bullet header; three levels of nested parentheticals means defensive accretion (each layer added to defend the layer above against a persona finding rather than splitting or restructuring).
+Rationale: a well-factored chunk-plan bullet is one short imperative sentence (~80-150 bytes, ~15-30 words, zero or one parenthetical aside). Two-hundred bytes/line averaged across the prescriptive sections means bullets are multi-sentence on average; 400+ words in any single bullet means a section's worth of prose stuffed under one bullet header; three levels of nested parentheticals means defensive accretion (each layer added to defend the layer above against a review finding rather than splitting or restructuring).
 
 ### Blocker contents
 
@@ -738,7 +676,7 @@ The `PROSE_DENSITY_EXCESS` finding names:
 - Three actionable resolutions:
   1. **Split the overgrown bullet** into N peer bullets at the same `- ` indentation level. Sub-clauses with their own citations (decisions.md anchors, sibling-chunk references) are peers, not nested clauses.
   2. **Promote nested parentheticals to peers.** A parenthetical that elaborates a sub-property, defends against a defect class, or cites a decision is a peer bullet, not a nesting layer. Three-deep nesting almost always re-flows cleanly as three sibling bullets.
-  3. **Cite a `decisions.md` row arbitrating density for this chunk.** The row must be `Status: bound`, its Decision column must substring-match the chunk slug or chunk-index row description, and its Resolution column must contain a density-acknowledgement keyword (`prose density acknowledged`, `byte-format prescription density accepted`, `procedural verification depth required`, `regex specification accepted`). A row binding the chunk's *content* without acknowledging the prose density does NOT carry forward (the row must explicitly cover the *prescriptive depth*, not just the prescription's subject).
+  3. **Cite a `decisions.md` row arbitrating density for this chunk.** The row must be `Status: bound`, its Decision column must substring-match the chunk slug or chunk-index row description, and its Resolution column must contain a density-acknowledgement keyword (`prose density acknowledged`, `byte-format prescription density accepted`, `procedural verification depth required`, `regex specification accepted`). A row binding the chunk's *content* without acknowledging the prose density does not carry forward (the row must explicitly cover the *prescriptive depth*, not just the prescription's subject).
 
 ### Carry-forward consultation
 
@@ -751,12 +689,6 @@ Run only on threshold breach. Single source — the parent feature's `decisions.
 On match: set `prose_density.verdict: "carried_forward"`, populate `carry_forward_source` with the row's Decision + Resolution column text verbatim, proceed to verdict emission. On no-match: refuse with `PROSE_DENSITY_EXCESS`.
 
 The carve-out is narrow on purpose. Some chunks legitimately carry dense prescriptive prose (a regex specification, a multi-step procedural acceptance criterion, a byte-equality protocol). Those chunks need decisions.md to acknowledge the density as load-bearing, not merely the prescription's content as bound.
-
-### Why post-Self-prosecution, not pre-Self-prosecution
-
-Self-prosecution is one (common) accretion engine — persona findings drive fix application, and fix application without restructuring is one failure mode this gate catches. A pre-Self-prosecution gate would measure a draft that hasn't yet accreted defensive prose from this invocation's fix application; running after Self-prosecution gives the gate one shot at the artifact in its final on-disk form. The other accretion paths (prior bloat left in place by the session agent's direct edits or a clean-slate re-author, first-Draft defensive density, user hand-edits) are caught by the same final-form measurement.
-
-The gate skips only in `--draft` mode where Self-prosecution itself is skipped — there is no post-Self-prosecution measurement point. In every other mode (ship, warm), the gate runs and the on-disk metrics are the verdict, regardless of how many fixes Self-prosecution applied this invocation (zero, fifty, or anything in between).
 
 ### Pending-blockers section (NEEDS_USER_INPUT mode)
 
@@ -780,21 +712,21 @@ Once the session agent has applied every resolution, it removes the entire `## P
 
 ## Hard rules
 
-- **Stage order is fixed.** State load → Plan-worktree provisioning → Source ingest → Concern gate → Draft → Brief-conformance gate → Plan-lint gate → Ground-truth audit → Self-prosecution → Prose-Density gate → Verdict emission. `--draft` skips Plan-lint, Ground-truth audit, Self-prosecution, and Prose-Density gate (the last because it runs *after* Self-prosecution, which is skipped — there is no post-Self-prosecution measurement point in --draft mode); the Concern gate and Brief-conformance gate still run. `--draft` does NOT skip Plan-worktree provisioning — a draft plan is still written to the `<SLUG>-plan` branch, not the primary checkout.
-- **Plan-worktree provisioning is mandatory when your project provides a worktree bootstrap script** (unless a no-op condition holds). Runs after State load, before Source ingest: a plain `git worktree add` off `origin/main` (per-plan `.worktrees/<SLUG>-plan` on branch `<SLUG>-plan`, where `SLUG` is the chunk's prefix-free slug; `fixes/<name>.md` → `.worktrees/<name>-plan` on `<name>-plan`) — NOT the bootstrap script, so no dev stack/deps/seed data. The `-plan` suffix pairs the authoring branch with `/execute-plan`'s `<SLUG>` implementation branch without colliding. Both the authority-stack reads AND the plan write re-anchor there. No-op (author in place, reason recorded in the sidecar) only when: `--no-worktree`, a `.scratch/` plan (gitignored — no branchable home), already inside a linked worktree (`--git-dir` ≠ `--git-common-dir`), or no worktree bootstrap script at the repo root. `/plan-author` never commits, pushes, or opens a PR from the worktree — it only writes the plan file; the user runs `/plan-review-v2` there next, then commits + `/open-pr`.
+- **Stage order is fixed.** State load → Plan-worktree provisioning → Source ingest → Concern gate → Draft → Brief-conformance gate → Plan-lint gate → Ground-truth audit → Prose-Density gate → Verdict emission. `--draft` skips Plan-lint, Ground-truth audit, and Prose-Density gate; the Concern gate and Brief-conformance gate still run. `--draft` does not skip Plan-worktree provisioning — a draft plan is still written to the `<SLUG>-plan` branch, not the primary checkout.
+- **Plan-worktree provisioning is mandatory when your project provides a worktree bootstrap script** (unless a no-op condition holds), per § Plan-worktree provisioning above. `/plan-author` never commits, pushes, or opens a PR from the worktree — it only writes the plan file; the user runs `/plan-review-v2` there next, then commits + `/open-pr`.
 - **Engineering plan must be CLOSED.** If the engineering-plan-author sidecar's verdict is APPROVED (decisions still undecided) or NEEDS_USER_INPUT, the chunk plan author refuses to run. The session agent binds the cross-chunk decisions in `decisions.md` and marks the engineering plan CLOSED first — the engineering-plan author is not re-invoked.
-- **Concern gate is HARD-blocking unless carry-forward applies.** Triggered only by self-disclosed bundling (the description literally containing `\bN-concern\b`, `\bbundle\b`, or `\bbundling\b`). A draft for a self-admitted multi-concern chunk does not reach Draft when no upstream arbitration is recorded in the engineering-plan reviewer state, the engineering-plan-author state, or the engineering plan's `## Decisions closure` section. Other concern judgments (genuine bundling that the description doesn't self-disclose) are handled semantically by the ai-development persona's halved-work test in Self-prosecution, NOT by this gate.
+- **Concern gate is HARD-blocking unless carry-forward applies.** Triggered only by self-disclosed bundling (the description literally containing `\bN-concern\b`, `\bbundle\b`, or `\bbundling\b`). A draft for a self-admitted multi-concern chunk does not reach Draft when no upstream arbitration is recorded in the engineering-plan reviewer state, the engineering-plan-author state, or the engineering plan's `## Decisions closure` section. Other concern judgments (genuine bundling that the description doesn't self-disclose) are handled semantically by `/plan-review-v2`'s halved-work test, not by this gate.
 - **Plan-Lint is HARD-blocking.** Same as engineering-plan-author.
-- **No length or files-touched gate.** A chunk plan that runs 500+ lines because its single concern's footprint is broad (e.g., a refactor that extracts one helper used in 12 sites; a callsite migration after a rename) is not refused on size. The earlier Byte-budget gate (500 lines / 40k tokens) was dropped because length is downstream of footprint breadth, not an independent measure of factoring quality. Bloat-from-overscoping (premature abstraction, dead scaffolding, restating the brief) is caught by the "Abstraction earns its place", "No scaffolding", and Self-prosecution gates, which target the actual failure mode.
-- **Prose-Density gate is the per-bullet floor — distinct from length.** A 600-line plan with 100 well-factored 80-byte bullets passes. A 200-line plan with 30 bullets averaging 370 bytes/line fails. The gate's three sub-metrics — `bytes_per_line_avg`, `bullet_word_count_max`, `parenthetical_nesting_depth_max` — target per-bullet structural quality, not document length. The gate runs unconditionally after Self-prosecution (skipped only in `--draft` because Self-prosecution is skipped). The on-disk artifact is the measurement target regardless of how the bloat arrived — fix accretion this run, prior bloat left in place by the session agent's direct edits or a clean-slate re-author, first-Draft defensive density, or hand-edits.
-- **Disk-write semantics by verdict:** APPROVED writes the chunk plan with NO `Status:` frontmatter (the binary-Status convention reserves `Status:` for the mid-cycle signal only); NEEDS_USER_INPUT writes the partially-improved in-memory draft with frontmatter `Status: needs-user-input` AND an inline `## Pending blockers` section listing each unresolved finding verbatim from the verdict (the user fixes the blockers and the session agent applies the resolutions directly, then clears the `Status:` line — the author is not re-invoked); DRAFT_EMITTED writes with NO `Status:` frontmatter; the sidecar's `authoring_mode: "draft"` is the load-bearing draft signal that downstream skills consult. Authoring without `--draft` runs Plan-lint, Ground-truth audit, and Self-prosecution to produce a hardened plan; the author is not re-run to harden an existing `--draft` artifact. Sidecar persists in all cases. The reviewer skill `/plan-review-v2` refuses to run against `Status: needs-user-input` artifacts — the partial draft is mid-cycle by design and not yet a candidate for prosecution. **After an APPROVED first draft, the next step is to run `/plan-review-v2`.** `/execute-plan` consults the sidecar's `authoring_mode` and refuses on draft (implementing a draft plan ships hallucinations).
-- **Creation-index filename prefix.** New chunk plans are written to `<plan-root>/implementation/<NN>-<chunk-slug>.md` with a per-plan-root, authoring-order `<NN>-` prefix that is assigned once and stays stable across re-authoring (see Creation index). Only the filename carries the number; the slug — H1, `**Slug:**` line, sidecar key, chunk-index row, `decisions.md` citations, PR branch — stays prefix-free. Re-authoring writes back to a plan's existing filename and never renames it; a pre-convention bare plan keeps its bare name until a separate wholesale backfill migrates it. Scratch plans are not indexed.
+- **No length or files-touched gate**, per `_author-common/principles.md` § One concern, one chunk — "File count and plan length are not concern signals." A chunk plan that runs 500+ lines because its single concern's footprint is broad (e.g., a refactor that extracts one helper used in 12 sites) is not refused on size.
+- **Prose-Density gate is the per-bullet floor — distinct from length.** A 600-line plan with 100 well-factored 80-byte bullets passes. A 200-line plan with 30 bullets averaging 370 bytes/line fails. The gate's three sub-metrics — `bytes_per_line_avg`, `bullet_word_count_max`, `parenthetical_nesting_depth_max` — target per-bullet structural quality, not document length. The gate runs unconditionally after Ground-truth audit (skipped only in `--draft`). The on-disk artifact is the measurement target regardless of how the bloat arrived — fix accretion this run, prior bloat left in place by the session agent's direct edits or a clean-slate re-author, first-Draft defensive density, or hand-edits.
+- **Disk-write semantics by verdict** — per § Pending-blockers section above. Sidecar persists in all cases. `/plan-review-v2` refuses to run against `Status: needs-user-input` artifacts. **After an APPROVED first draft, the next step is to run `/plan-review-v2`.** `/execute-plan` consults the sidecar's `authoring_mode` and refuses on draft.
+- **Creation-index filename prefix**, per § Creation index above. Only the filename carries the number; the slug stays prefix-free everywhere else.
 - **Sidecar always written.** Every invocation, every verdict.
 - **Carry-forward respect.** Re-introducing a defect class the user closed in a prior invocation is `FIX_INTRODUCED_PREMISE_INVERSION`.
 - **No banned content.** Same prohibited categories as `/brief-author` and `/engineering-plan-author`.
 - **Banned single-file grep at write time.** Per `~/.claude/CLAUDE.md` global rules and the agent template's tool-selection note, single-file grep is the wrong tool — use Read for symbols inside a known file.
-- **Proactive convention extraction (≥3-same-shape rule) is mandatory at Draft.** Before emitting the in-memory draft to Plan-lint, scan §Tests, §Owns, and §Acceptance criteria for ≥3 bullets sharing a structural pattern (test-setup invariant, trap-row idiom, byte-exact diagnostic format, cleanup ordering). Each detected ≥3-same-shape group must be extracted into a §Conventions entry before the draft proceeds. The Self-prosecution ai-development persona will catch a Draft that skipped this step; the rule exists so the gap is closed at write time, not at the next review round. The verdict template's `Ground-truth audit` block must record `convention_extractions: <count>` (with the patterns enumerated) so a "0 extractions on a 30-bullet test list" attestation is visible as a red flag.
-- **Drafted prose must not contradict bound `decisions.md` entries — class-aware.** Before emitting the in-memory draft to Plan-lint, scan every section for prose that contradicts an entry in `features/<feature>/decisions.md` whose `Status:` is `bound` (only Active-section `bound` entries — a `superseded`/`obsolete` entry in the `## Archived` tail no longer forces a rewrite; per `~/.claude/skills/_review-common/principles.md` § What counts as a bound entry). Per `_review-common/principles.md` § Cross-artifact authority order, the rule is class-aware. **Class B contradictions** (bound wiring decision contradicts the chunk plan on identifier / file path / schema column / module ownership): HARD-blocking unless surfaced as `OPEN_QUESTION` (the bound decision may itself be wrong given new repo state, but that is a re-arbitration, not a silent override). **Class A contradictions** (the chunk plan's §Owns / §Acceptance / §Tests asserts something a parent-feature brief Non-goal forbids, even if a bound decision separately committed to it): the **brief wins** — refuse to emit and surface as `BRIEF_NONGOAL_TRESPASS`. The bound decision is itself the defect. The verdict template's `Ground-truth audit` block records `bound_decisions_consulted: <count>; class_B_contradictions_found: <count>; class_A_contradictions_found: <count>` so missing this step is visible. The Brief-conformance gate is the proactive write-side pair for Class A; the Self-prosecution carry-forward Priority 1 auto-retract handles persona findings reactively.
+- **Proactive convention extraction (≥3-same-shape rule) is mandatory at Draft.** Before emitting the in-memory draft to Plan-lint, scan §Tests, §Owns, and §Acceptance criteria for ≥3 bullets sharing a structural pattern (test-setup invariant, trap-row idiom, byte-exact diagnostic format, cleanup ordering). Each detected ≥3-same-shape group must be extracted into a §Conventions entry before the draft proceeds. `/plan-review-v2` will catch a Draft that skipped this step; the rule exists so the gap is closed at write time, not at the next review round. The verdict template's `Ground-truth audit` block must record `convention_extractions: <count>` (with the patterns enumerated) so a "0 extractions on a 30-bullet test list" attestation is visible as a red flag.
+- **Drafted prose must not contradict bound decisions — class-aware.** Full procedure in § Draft → Drafting rules → "Drafted prose must not contradict bound decisions — class-aware" above. The verdict template's `Ground-truth audit` block records `bound_decisions_consulted: <count>; class_B_contradictions_found: <count>; class_A_contradictions_found: <count>` so missing this step is visible.
 
 ---
 
@@ -810,21 +742,21 @@ Once the session agent has applied every resolution, it removes the entire `## P
 
 **Sibling test patterns referenced (e.g., `vi.spyOn` from `recordSync.test.ts`):** Verify each by Read of the cited sibling file at the cited section. If the pattern actually appears, anchor the citation symbolically (`recordSync.test.ts:<test-name>`); if not, surface `INVENTED_TEST_PATTERN` finding (testing persona's class).
 
-**Real-DB test cleanup pattern needed:** If the chunk's tests write to the real test DB AND no sibling test in the same `__tests__/` directory has a real-DB cleanup template, the chunk plan must define the template in §Conventions (BASE constants, sequence-restore, OR-predicate cleanup). Author-side: surface this as an `OPEN_QUESTION` if the user hasn't bound conventions; per the orphan-cleanup-hardening case, the user resolved this in Round 5 Batch A.
+**Real-DB test cleanup pattern needed:** If the chunk's tests write to the real test DB AND no sibling test in the same `__tests__/` directory has a real-DB cleanup template, the chunk plan must define the template in §Conventions (BASE constants, sequence-restore, OR-predicate cleanup). Author-side: surface this as an `OPEN_QUESTION` if the user hasn't bound conventions.
 
 **Repository state drift mid-authoring (rare):** If the SHA of files in the chunk's read-set changes between Source-ingest read and Ground-truth-audit verification, treat as `REPO_STATE_DRIFT` and require re-invocation. The deterministic detection: capture each read file's SHA at Source ingest; re-check at Ground-truth audit entry.
 
-**`--draft` mode:** Plan-lint, Ground-truth audit, and Self-prosecution are skipped. The Concern gate STILL runs — self-disclosed multi-concern bundling is a fatal scope error that doesn't get to defer behind `--draft`. Sidecar records `authoring_mode: "draft"`, `verdict: "DRAFT_EMITTED"`, `concern_gate_status: "passed" | "carried_forward"` (refusal still aborts in this mode). Chunk plan IS written to disk with NO `Status:` frontmatter. The sidecar's `authoring_mode: "draft"` field is the load-bearing draft signal: `/plan-review-v2` consults it and warns in its verdict (does NOT refuse — `--draft` is a user-opt-in to the unhardened state, distinct from `Status: needs-user-input` where the reviewer hard-refuses); `/execute-plan` consults it and REFUSES (implementing a draft plan ships hallucinations). Authoring without `--draft` produces a hardened plan; the author is not re-run to harden an existing `--draft` artifact.
+**`--draft` mode:** Plan-lint, Ground-truth audit, and the Prose-Density gate are skipped. The Concern gate STILL runs — self-disclosed multi-concern bundling is a fatal scope error that doesn't get to defer behind `--draft`. Sidecar records `authoring_mode: "draft"`, `verdict: "DRAFT_EMITTED"`, `concern_gate_status: "passed" | "carried_forward"` (refusal still aborts in this mode). Chunk plan IS written to disk with NO `Status:` frontmatter. The sidecar's `authoring_mode: "draft"` field is the load-bearing draft signal: `/plan-review-v2` consults it and warns in its verdict (does not refuse — `--draft` is a user-opt-in to the unhardened state, distinct from `Status: needs-user-input` where the reviewer hard-refuses); `/execute-plan` consults it and REFUSES (implementing a draft plan ships hallucinations). Authoring without `--draft` produces a hardened plan; the author is not re-run to harden an existing `--draft` artifact.
 
-**`.scratch/<name>.md` plan (not under `features/<feature>/implementation/`):** Slug derives to `scratch__<name>`. **Plan-worktree provisioning is a no-op — `.scratch/` is gitignored, so it has no branchable git home; author in place** (sidecar `plan_worktree.action: "in-place"`, `in_place_reason: "scratch-plan"`). The brief/engineering-plan reads in Source ingest are skipped (no upstream); the Concern gate still applies (regex against the chunk's H1 / Goal sentence — no chunk-index row to consult, and carry-forward sources are unavailable); Plan-lint, Ground-truth audit, and Self-prosecution run normally. Self-prosecution drops the `product` persona (no brief to map to).
+**`.scratch/<name>.md` plan (not under `features/<feature>/implementation/`):** Slug derives to `scratch__<name>`. **Plan-worktree provisioning is a no-op — `.scratch/` is gitignored, so it has no branchable git home; author in place** (sidecar `plan_worktree.action: "in-place"`, `in_place_reason: "scratch-plan"`). The brief/engineering-plan reads in Source ingest are skipped (no upstream); the Concern gate still applies (regex against the chunk's H1 / Goal sentence — no chunk-index row to consult, and carry-forward sources are unavailable); Plan-lint, Ground-truth audit, and the Prose-Density gate run normally.
 
-**`fixes/<name>.md` plan (git-tracked one-off bug fix):** Same brief-less handling as a `.scratch/` plan above (slug `fixes__<name>`; Source-ingest brief/EP reads and the Brief-conformance gate skipped; `product` persona dropped) — EXCEPT the artifact is git-tracked, so **it DOES get a plan worktree**: `.worktrees/<name>-plan` on branch `<name>-plan`. Use `fixes/` for durable one-off fix/issue plans that should live in history; use `.scratch/` for throwaway exploration.
+**`fixes/<name>.md` plan (git-tracked one-off bug fix):** Same brief-less handling as a `.scratch/` plan above (slug `fixes__<name>`; Source-ingest brief/EP reads and the Brief-conformance gate skipped) — EXCEPT the artifact is git-tracked, so **it DOES get a plan worktree**: `.worktrees/<name>-plan` on branch `<name>-plan`. Use `fixes/` for durable one-off fix/issue plans that should live in history; use `.scratch/` for throwaway exploration.
 
 **Plan worktree already exists for this chunk (reuse — a re-author):** `.worktrees/<SLUG>-plan` is on branch `<SLUG>-plan` → adopt it, read the authority stack and write the plan there, skip creation. This is how a re-author of the same chunk plan lands back on its own branch.
 
-**`.worktrees/<SLUG>-plan` exists but is NOT on branch `<SLUG>-plan`:** REFUSE `PLAN_WORKTREE_COLLISION` — something else owns the path. The user clears it (`/cleanup-worktree <SLUG>-plan`) or passes `--no-worktree` to author in place.
+**`.worktrees/<SLUG>-plan` exists but is not on branch `<SLUG>-plan`:** refuse `PLAN_WORKTREE_COLLISION` — something else owns the path. The user clears it (`/cleanup-worktree <SLUG>-plan`) or passes `--no-worktree` to author in place.
 
-**`<SLUG>-plan` branch exists but is checked out elsewhere (live in another worktree/session):** REFUSE `PLAN_BRANCH_EXISTS`. A branch checked out in a live worktree cannot be checked out again; the user reuses that worktree, cleans it up, or passes `--no-worktree`.
+**`<SLUG>-plan` branch exists but is checked out elsewhere (live in another worktree/session):** refuse `PLAN_BRANCH_EXISTS`. A branch checked out in a live worktree cannot be checked out again; the user reuses that worktree, cleans it up, or passes `--no-worktree`.
 
 **Fresh plan worktree lacks the authority stack (brief/EP unmerged):** Cold-create fallback — read `brief.md`/`engineering-plan.md`/`decisions.md` from the invocation checkout by absolute path, write the plan into the worktree anyway, and SOFT-note in the verdict that those artifacts should land on `main` (or ride along in this plan's PR) so the plan is reviewable against its real upstream. Record `plan_worktree.authority_stack_from: "invocation-checkout (cold-create fallback)"`.
 
@@ -838,4 +770,4 @@ Once the session agent has applied every resolution, it removes the entire `## P
 - **Reviewer: `/plan-review-v2`.** The immediate next step after this author's first draft. When a plan worktree was provisioned, run it from **inside the plan worktree** — that is where the plan lands (the `<SLUG>-plan` branch), and where its authority stack resolves (from `main`, or the invocation checkout under the cold-create fallback). Its `recently_resolved_blockers` are warm-mode constraints. Author-side findings share blocker classes. The author's sidecar's `introduced_identifiers` and `ground_truth_log` let `/plan-review-v2` skip re-prosecuting verified claims (the sidecar is at the global `~/.claude/cache` path, so it is shared across worktrees).
 - **Indirect upstream: `/brief-author`.** Brief edits cascade through `/engineering-plan-author` re-authoring; chunk plans inherit the latest brief Goals via the engineering plan's Brief Mapping table.
 
-The chunk-plan layer is where thrash concentrates and where this skill earns its keep. The orphan-cleanup-hardening case (Round 5: 28 findings, 5 user decisions, 13 batches, 563-line plan) is exactly what the concern gate + ground-truth + self-prosecution stack is designed to prevent at write time, not five rounds later at review time.
+The chunk-plan layer is where thrash concentrates and where this skill earns its keep — the concern gate + ground-truth stack is designed to prevent that thrash at write time, not five rounds later at review time.

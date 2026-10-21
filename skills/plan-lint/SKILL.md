@@ -10,7 +10,7 @@ Deterministic structural lint for every document in the artifact chain: `vision.
 
 ## What this skill catches (and what it does not)
 
-`/plan-lint` enforces the **structural** properties that make an artifact converge by construction. It does NOT replace the review skills, which apply LLM-driven judgment on top — `/plan-lint` is the deterministic floor `/vision-review`, `/spec-review`, `/engineering-plan-review-v2`, and `/plan-review-v2` assume has already passed.
+`/plan-lint` enforces the **structural** properties that make an artifact converge by construction. It does not replace the review skills, which apply LLM-driven judgment on top — `/plan-lint` is the deterministic floor `/vision-review`, `/spec-review`, `/engineering-plan-review-v2`, and `/plan-review-v2` assume has already passed.
 
 | Caught by `/plan-lint` (mechanical) | Caught by the review skills (judgment) |
 |---|---|
@@ -41,7 +41,9 @@ The review-complexity budget is project-specific, so nothing about it lives in `
 
 **When that file is absent, every check that depends on it skips silently.** A project that has not opted into the budget gets the project-agnostic rules and nothing else.
 
-Keys: `subsystems` (name → globs), `zero_weight` (docs; excluded entirely), `half_weight` (tests; half a file each and never counted as a subsystem, so a well-tested chunk isn't pushed over a no-exemption cap), `invariant_classes`, and `budget` (`files_target` / `files_cap` / `subsystems_target` / `subsystems_cap` / `invariant_classes_target` / `invariant_classes_cap`).
+Keys: `subsystems` (name → globs), `zero_weight` (docs; excluded entirely), `half_weight` (tests; half a file each and never counted as a subsystem, so a well-tested chunk isn't pushed over a no-exemption cap), `invariant_classes`, `budget` (`files_target` / `files_cap` / `subsystems_target` / `subsystems_cap` / `invariant_classes_target` / `invariant_classes_cap`), and optional `budget_overrides`.
+
+`budget_overrides` lifts the file and subsystem caps for one named chunk the director chose to ship whole. Each entry is `{"chunk": "<feature>/<slug>", "axes": ["files", "subsystems"], "decision_date": "YYYY-MM-DD", "decision_tag": "<tag>"}`. It is honored only when `features/<feature>/decisions.md` holds a `## <date> — … (<tag>)` entry whose `**Status:**` is `bound`; otherwise it is a `budget-override-unbound` FAIL and the caps apply. The invariant-class cap has no override.
 
 ## A document in an older shape warns, it does not fail
 
@@ -57,7 +59,7 @@ A rule that fails every artifact written to an earlier shape trains you to ignor
 
 **Ship mode overrides this.** `--strict` counts every WARN as blocking, because a document an author skill is about to ship is not in an older shape by accident. The reporting run, and `--draft`, leave WARN informational.
 
-**Out of scope, by design.** `/plan-lint` does NOT enforce a cross-chunk file ownership map at the engineering-plan layer. File-level ownership is the chunk plan's job: each chunk plan declares its own `Owns` / `Reads` / `Forbidden` sets at the moment it is written (just-in-time), when the author knows which files actually exist or are about to be created. Pinning filenames at engineering-plan time forces premature naming that the chunk-plan author would otherwise discover from the repo, and the drift between the two layers that follows is itself the defect.
+**Out of scope, by design.** `/plan-lint` does not enforce a cross-chunk file ownership map at the engineering-plan layer. File-level ownership is the chunk plan's job: each chunk plan declares its own `Owns` / `Reads` / `Forbidden` sets at the moment it is written (just-in-time), when the author knows which files actually exist or are about to be created. Pinning filenames at engineering-plan time forces premature naming that the chunk-plan author would otherwise discover from the repo, and the drift between the two layers that follows is itself the defect.
 
 ## When to invoke
 
@@ -113,13 +115,13 @@ python3 ~/.claude/skills/plan-lint/lint.py --type spec --strict <path>   # ship-
 Report the script's stdout to the user verbatim, then summarize:
 
 - If exit code is 0: state "Lint clean — N WARN findings, no FAILs" and the plan is ready for handoff or `/engineering-plan-review-v2` / `/plan-review-v2`.
-- If exit code is 1: state "Lint FAILED — N FAILs found" and walk through each FAIL by rule. For each, recommend the concrete fix (split chunk, add measurable predicate, etc.). Do NOT proceed to review or implementation handoff until FAILs are resolved. Under `--strict` a run with zero FAILs and one or more WARNs also exits 1, and the trailing `--strict:` line names the count that blocked it.
+- If exit code is 1: state "Lint FAILED — N FAILs found" and walk through each FAIL by rule. For each, recommend the concrete fix (split chunk, add measurable predicate, etc.). Do not proceed to review or implementation handoff until FAILs are resolved. Under `--strict` a run with zero FAILs and one or more WARNs also exits 1, and the trailing `--strict:` line names the count that blocked it.
 - If exit code is 2: usage / IO error — re-check the path argument and the flag spelling.
 
 When `/plan-lint` is invoked as Stage 0 of a review skill (not directly by the user), behavior is:
 
 - Lint clean → continue to Stage 1 of the review.
-- Lint FAILED → emit `STRUCTURAL_LINT_FAILED` blocker with the lint output appended; do NOT spawn persona prosecution. Tell the user to fix the structural defects and re-invoke.
+- Lint FAILED → emit `STRUCTURAL_LINT_FAILED` blocker with the lint output appended; do not spawn persona prosecution. Tell the user to fix the structural defects and re-invoke.
 
 ## Lint rules (full list)
 
@@ -210,7 +212,9 @@ A Coverage disposition cell is two-state: a brief slug, or `excluded by <seam na
 | `invariant-class-unknown` | FAIL | Declares a class not listed in `features/lint-config.json`. |
 | `invariant-classes-over-target` / `-over-cap` | WARN / FAIL | More classes than the budget allows. **The cap has no exemption** — over it, the chunk splits. |
 | `budget-files-over-target` / `-over-cap` | WARN / FAIL | The weighted `Owns` count exceeds the budget. Docs weigh 0, tests weigh 0.5. |
-| `budget-subsystems-over-target` / `-over-cap` | WARN / FAIL | `Owns` crosses more subsystems than the budget allows. **The cap has no exemption** — crossing this many means an undocumented cross-layer contract. |
+| `budget-subsystems-over-target` / `-over-cap` | WARN / FAIL | `Owns` crosses more subsystems than the budget allows. Crossing this many means an undocumented cross-layer contract. The only exemption is a director-bound `budget_overrides` entry. |
+| `budget-override-applied` | WARN | A `budget_overrides` entry lifted this chunk's caps; the warning records the axes, the decision, and the real counts. |
+| `budget-override-unbound` | FAIL | A `budget_overrides` entry names this chunk but its decision is missing, unbound, or uncited. The caps still apply. |
 | `owns-path-unclassified` | WARN | An `Owns` path containing a slash matches no subsystem glob and no weight rule. Either the path is wrong or the config needs the subsystem. |
 
 Budget rules require `features/lint-config.json`; without it they skip.
@@ -293,7 +297,7 @@ The trailing summary line counts FAILs and WARNs. Exit code is 0 iff `FAIL == 0`
 | `dep-unknown` | A Code-deps cell names a slug that doesn't exist in the Chunk Index. Either fix the typo or remove the dep. |
 | `ac-vague` | Replace "implement X" with "test X passes" or "command Y exits 0" or "file Z contains symbol W" or "Maestro flow F passes." |
 | `abstraction-too-few-consumers` | Defer the abstraction until ≥2 concrete consumers exist. Inline the duplicate code in the meantime — three similar lines is better than a premature abstraction. |
-| `budget-subsystems-over-cap` | Split along the subsystem boundary. There is no exemption to argue for: the overflow says the chunk carries a cross-layer contract nobody wrote down, so find that contract and make it the seam. |
+| `budget-subsystems-over-cap` | Split along the subsystem boundary: the overflow says the chunk carries a cross-layer contract nobody wrote down, so find that contract and make it the seam. Only when the director rules the chunk ships whole does it take a `budget_overrides` entry citing that bound decision. |
 | `invariant-classes-over-cap` | Split so each chunk changes one class. Two classes moving together in one diff is where cross-domain interactions hide. |
 | `budget-files-over-cap` | Usually a second concern crept in — look at the `Owns` list for the file that doesn't serve the Single concern. If the change is genuinely cohesive, that is the one axis where a considered override is defensible. |
 | `foundation-chunk-orphaned` | Either fold it into the chunk that consumes it, or the label is wrong and it is really Behavior. |
@@ -302,31 +306,8 @@ The trailing summary line counts FAILs and WARNs. Exit code is 0 iff `FAIL == 0`
 | `deferral-no-destination` | File the issue and put its number in the bullet, or move the item to `Not in scope (this release)` / `Not planned`. |
 | `decision-unresolved` | Bind the decision now. If you genuinely can't, it must be owned by a single chunk; remove the row from Decisions Closure and put the decision in that chunk's per-chunk plan. |
 
-## Invariants this skill protects
+## See also
 
-These are the structural invariants that, when satisfied across an entire feature, produce convergent code:
+The rule tables above are the full contract; this skill runs on the write side (catching a decomposition defect before the author commits to it) so re-cutting after the fact costs one layer more each level up.
 
-1. **Acyclic decomposition** — the chunk graph is a DAG (cycle-free, all deps resolve to known slugs).
-2. **Single concern per chunk** — no "and" in the deliverable.
-3. **No premature abstraction** — abstractions only earn their place once ≥2 concrete consumers exist.
-4. **Verifiable exit criteria** — every "done" condition names a measurable artifact.
-5. **No half-built scaffolding** — every Owns file has a live consumer in this chunk.
-6. **Decisions closed up front** — no "TBD" survives into chunk implementation.
-7. **Slug stability** — no position-encoded slug shapes that break under re-cuts.
-8. **Per-chunk Factoring Contract** — every chunk plan declares Owns, Single-concern, No-scaffolding, and Abstraction-earns-its-place explicitly.
-
-The decomposition layers add three more, and they hold at both of them:
-
-9. **Every seam carries a predicate** — a split line decides, for a rule not yet written, which side it lands on. One per neighbour, no more and no fewer.
-10. **Coverage is falsifiable** — every named unit resolves to a claiming artifact or a named exclusion, in both directions, so an omission is a row nobody wrote rather than a silence nobody notices.
-11. **Truth and state stay separated** — a decomposition section states what is permanently true about a boundary. Nothing in it changes the day a downstream unit ships; that belongs in the state sidecar.
-
-File-level ownership uniqueness across chunks is the chunk-plan author's responsibility, not the engineering plan's. The author of chunk N's plan reads chunks 1..N-1's plans to see what's already been written; if a path collision arises, it's resolved at that moment with full repo context, not pre-litigated at engineering-plan time on speculative filenames.
-
-## Why this skill exists
-
-The review skills catch structural problems *after* an artifact is written. By then the author has already committed to a decomposition; "fixes" mean re-cutting. That's exactly the kind of churn the review skills were designed to prevent on the review side — applying the same discipline on the writing side closes the loop. It is the same argument at every layer: a seam re-cut after four briefs descend from it costs what a chunk re-cut costs, one level up.
-
-`/plan-lint` is deterministic. It cannot make a wrong judgment call because it makes no judgment calls. The rules are conservative — they will let a bad artifact through (judgment was needed) before they reject a good one (structure was fine). That's why `/plan-lint` is the floor, and the review skills are the ceiling.
-
-See `~/.claude/skills/_decompose-common/decomposition-principles.md` for the split-line and coverage machinery the two decomposition types enforce, `~/.claude/skills/_vision-common/vision-format.md` and `~/.claude/skills/_spec-common/spec-format.md` for the canonical shapes, `personas/ai-development.md` § "Factoring Contract" for the rationale per chunk field, and `features/_template/chunk.md` + `features/_template/engineering-plan.md` for the plan-layer templates.
+`~/.claude/skills/_decompose-common/decomposition-principles.md` (split-line and coverage machinery), `~/.claude/skills/_vision-common/vision-format.md` and `~/.claude/skills/_spec-common/spec-format.md` (canonical shapes), `personas/ai-development.md` § "Factoring Contract" (rationale per chunk field), `features/_template/chunk.md` + `features/_template/engineering-plan.md` (plan-layer templates).

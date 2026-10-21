@@ -33,7 +33,7 @@ No vision.md at the repo root — this project's root artifact is spec.md. Use /
 
 ## Tribunal stance (vision-specific)
 
-**THE INVARIANT LEDGER IS LAW; THE SHIPPED SPECS ARE FACT; THE MAP IS A PROOF, NOT A LIST.** Vision is the top of the *artifact* chain, so there is no upstream trace. Three things bind it:
+**THE INVARIANT LEDGER IS LAW; THE SHIPPED SPECS ARE FACT; THE MAP IS A PROOF, not A LIST.** Vision is the top of the *artifact* chain, so there is no upstream trace. Three things bind it:
 
 1. **`CLAUDE.md` and project memory** carry the project's bound invariants, conventions, and — in most projects — the vocabulary table. A vision claim contradicting a bound invariant commits the project to a phantom, surfaced as `OPEN_QUESTION` (vision is amended, or the ledger is amended out-of-band; this skill never auto-edits the ledger).
 2. **Internal consistency.** Because nothing sits above vision, its own sections are the only thing that can contradict it. A mechanism section, a cut-list rank, a ledger entry, and a map entry must agree. Internal contradiction is vision's highest-severity defect — every spec inherits it.
@@ -70,7 +70,7 @@ From `~/.claude/skills/_review-common/blocker-classes.md`:
 - `VISION_SHAPE_FAILED` — Stage 0 short-circuited the review: required sections missing, a map entry malformed, banned content present, or frontmatter malformed. Unprosecutable until shape is fixed.
 - `STRUCTURAL_LINT_FAILED` — `/plan-lint` short-circuited Stage 0's deterministic floor.
 - `VISION_COVERAGE_GAP` — a vision section, vocabulary term, ledger item, or cut-list item no entry owns and no unowned line names.
-- `SPEC_BOUNDARY_UNBOUND` — two entries claim one surface, or the imagined-spec-author dry run left a question unanswerable. **Gates CLOSED only; does NOT gate APPROVED.**
+- `SPEC_BOUNDARY_UNBOUND` — two entries claim one surface, or the imagined-spec-author dry run left a question unanswerable. **Gates CLOSED only; does not gate APPROVED.**
 - `MAP_CONFORMANCE_GAP` — a shipped spec defines a surface its entry does not claim, or omits one the entry claims.
 - `SEAM_PREDICATE_MISSING` — a seam with no applicable split-line predicate.
 - `DECOMPOSITION_STATUS_LEAK` — churn language inside the map.
@@ -136,7 +136,7 @@ Load each from `personas/{name}.md`. Reviewed by every listed persona in paralle
 Compatibility gate               (deterministic, runs first)
    ↓ no vision.md at repo root → decline in one line; stop
 Status-frontmatter check         (deterministic, hard short-circuit)
-   ↓ Status: needs-user-input → REFUSE, point user back at /vision-author; stop
+   ↓ Status: needs-user-input → refuse, point user back at /vision-author; stop
 Stage 0: Structural Shape Check  (deterministic, hard short-circuit)
    ↓ runs /plan-lint as its deterministic floor, then verifies required sections
    ↓ (per _vision-common/vision-format.md), map-entry shape, banned-pattern absence,
@@ -161,11 +161,11 @@ There is no inner loop. If blockers remain, the user resolves them and re-invoke
 
 ---
 
-## Status-frontmatter check (MANDATORY, HARD SHORT-CIRCUIT)
+## Status-frontmatter check (short-circuits)
 
 `Read` vision's leading HTML-comment block and extract the **bare** `Status:` flag — the unbolded form inside the comment, per `_vision-common/vision-format.md` § Two `Status:` lines, told apart by shape. It is a binary mid-cycle signal: `needs-user-input` (mid-cycle) or absent (ready). The bolded `**Status:**` line in the document body is the product-stage line; this check never reads it, and a product-stage line saying anything at all never refuses a review.
 
-- **`Status: needs-user-input`** → stop. Do NOT spawn Stage 0 or anything after. Emit:
+- **`Status: needs-user-input`** → stop. Do not spawn Stage 0 or anything after. Emit:
 
   ```
   VISION: <vision-path>
@@ -181,7 +181,7 @@ There is no inner loop. If blockers remain, the user resolves them and re-invoke
 
 - **No `Status:` field, OR any other value** → proceed. The Round Memory Pass consults the author sidecar; if `authoring_mode: "draft"` is set there, the verdict surfaces a draft warning and prosecution still runs.
 
-## Stage 0 — Structural Shape Check (MANDATORY, HARD SHORT-CIRCUIT)
+## Stage 0 — Structural Shape Check (short-circuits)
 
 ### Deterministic floor — `/plan-lint`
 
@@ -283,7 +283,7 @@ Why short-circuit: a persona reviewing a map with three malformed entries produc
 Same purpose and mechanism as the sister skills — `~/.claude/skills/_review-common/round-memory.md`. Read it. The vision layer adds:
 
 - **Slug** — `<project>__vision`, where `<project>` is the repo-root basename.
-- **Extra field** — `author_sidecar_consulted: { sidecar_path, sidecar_present, claims_verified_skipped, self_prosecution_findings_skipped, imagined_spec_author_verdict }`, written every round.
+- **Extra field** — `author_sidecar_consulted: { sidecar_path, sidecar_present, claims_verified_skipped, imagined_spec_author_verdict }`, written every round.
 - **Extra field** — `map_snapshot: { entries: [{slug, owns_digest, split_lines, depends_on, covers}], unowned: [...] }`, so the next round's map diff is computable without re-deriving it.
 - **Extra metric** — `per_round_metrics.round_<N>.cross_file_escalations`, since this layer escalates cross-file findings rather than applying them.
 - **Extra metric** — `per_round_metrics.round_<N>.coverage: { units_enumerated, units_claimed, units_unowned }`.
@@ -291,7 +291,7 @@ Same purpose and mechanism as the sister skills — `~/.claude/skills/_review-co
 
 ### Author sidecar consultation
 
-Read `~/.claude/cache/author-state/<project>__vision.json` if it exists. Extract `claims_verified` count + `ground_truth_log` entries with outcome `verified` / `verified_softened` / `corrected` (Stage 2 MUST NOT re-prosecute these as hallucinations), `self_prosecution_findings` (MUST NOT re-file), `authoring_residual` (informational), `coverage` and `imagined_spec_author_report` (this skill **recomputes** both and files `AUTHOR_GATE_DRIFT` on disagreement), and `seam_decisions_consulted`. If the sidecar is absent (the map was hand-written), record `sidecar_present: false`; Stage 2 has full prosecution latitude. If the sidecar's `last_vision_sha256` differs from vision's current sha, the user edited manually — treat `claims_verified` as a hint, not a binding skip-list.
+Read `~/.claude/cache/author-state/<project>__vision.json` if it exists. Extract `claims_verified` count + `ground_truth_log` entries with outcome `verified` / `verified_softened` / `corrected` (Stage 2 must not re-prosecute these as hallucinations), `authoring_residual` (informational), `coverage` and `imagined_spec_author_report` (this skill **recomputes** both and files `AUTHOR_GATE_DRIFT` on disagreement), and `seam_decisions_consulted`. If the sidecar is absent (the map was hand-written), record `sidecar_present: false`; Stage 2 has full prosecution latitude. If the sidecar's `last_vision_sha256` differs from vision's current sha, the user edited manually — treat `claims_verified` as a hint, not a binding skip-list.
 
 ### Persist on exit
 
@@ -299,9 +299,9 @@ Per the shared file, plus `author_sidecar_consulted` and `map_snapshot` ← what
 
 ---
 
-## Stage 1 — Ground truth pass (MANDATORY, MOSTLY MECHANICAL)
+## Stage 1 — Ground truth pass (mostly mechanical)
 
-Produces an `audit_report`. Stage 2 personas MUST NOT re-prosecute facts verified here.
+Produces an `audit_report`. Stage 2 personas must not re-prosecute facts verified here.
 
 **There is NO upstream trace** — vision is the root. Stage 1's targets are vision's own internal coherence, the invariant ledger, the map's coverage of vision, and the specs already shipped below it.
 
@@ -317,16 +317,7 @@ Output an `Internal Consistency` block and a `Ledger Conformance` block.
 
 ### 1b. Coverage audit (mechanical) — the layer's Brief Trace
 
-**Enumerate from `vision.md`, never from the map.** This is the whole point: a map read forward can only show what it contains, and the defect being hunted is what it omits.
-
-The universe, enumerated mechanically:
-
-- **every** section of the document — overview, non-goals, mechanism, delivery, north-star, and the rest,
-- every bound term in the vocabulary table (wherever the project keeps it),
-- every decision-ledger item,
-- every cut-list item.
-
-For each unit, exactly one disposition: **claimed** by a named entry, or **named in the unowned block**. There is no third state. Overview and framing sections are units on the same terms as mechanism sections; a spec is rarely their definition site, so the expected disposition is an explicit unowned line, and its absence is a gap like any other.
+**Enumerate from `vision.md`, never from the map.** Per `_decompose-common/decomposition-principles.md` § The coverage map (Vision-layer column): the universe is every section, every bound vocabulary term, every decision-ledger item, and every cut-list item, mechanically enumerated — a map read forward can only show what it contains, and the defect being hunted is what it omits. Each unit gets exactly one disposition, **claimed** or **named in the unowned block**; there is no third state. Overview and framing sections are units on the same terms as mechanism sections, so the expected disposition is an explicit unowned line and its absence is a gap like any other.
 
 - Unit with neither → `[HARD]` `VISION_COVERAGE_GAP`, naming the unit and the three resolution paths (assign it, name it unowned, or drop the vision material it came from).
 - Unit claimed by **two** entries → `[HARD]` `SPEC_BOUNDARY_UNBOUND` — two specs claiming one surface is a boundary defect, not a coverage gap.
@@ -361,9 +352,7 @@ Output a `Ledger and Cut-list Grounding` block.
 
 Recompute the author's dry run rather than trusting its verdict — this is what the three-state verdict rests on. Follow `~/.claude/skills/_decompose-common/decomposition-principles.md` § The imagined-downstream-author dry run with the vision layer's substitutions: downstream author `/spec-author`, unit a *spec*, class `SPEC_BOUNDARY_UNBOUND`.
 
-Pick the next owed spec (the argument slug when one was passed; otherwise the first entry with no unmet dependency, preferring the one `specs/README.md` marks next). Attempt to author it as a thought experiment from **its map entry plus its roster entry and nothing else**. File every question those entries leave unanswerable, each with the question, where in the spec it would have to be answered, and a falsifiable `severity_test`.
-
-Reaching past the two entries — into vision's other sections, into a sibling's entry, into this review's own reading of the seam — makes the dry run pass on knowledge the spec author will not have. Every reach is the finding.
+Pick the next owed spec: the argument slug when one was passed, otherwise per the dry run's unit-selection step. Attempt to author it as a thought experiment from **its map entry plus its roster entry and nothing else** — the entries are the whole input, per that section; reaching past them into vision's other sections or a sibling's entry is itself the finding. File every question those entries leave unanswerable, each with the question, where in the spec it would have to be answered, and a falsifiable `severity_test`.
 
 Verdict `authorable` / `not_authorable`. Disagreement with the author sidecar's `imagined_spec_author_report.verdict` → `AUTHOR_GATE_DRIFT` alongside whatever this recomputation found on its own.
 
@@ -371,7 +360,7 @@ Verdict `authorable` / `not_authorable`. Disagreement with the author sidecar's 
 
 Runs over the **prior** round's blockers — the remediation the user wrote *between* rounds, which no other stage sees. For each entry in `prior_blockers` that no longer appears:
 
-- **Did the fix reach the sites coupled to it?** At this layer the coupled sites are: the map entries on **both** sides of a moved seam, the `Covers` field of every entry whose section the fix touched, the unowned block where a unit changed disposition, `specs/README.md` where the fix moved state, and the `specs/decisions.md` entry the arbitration should have produced. A fix that landed in one entry and not its neighbor reads as closed while its consequence is unbuilt → `REMEDIATION_INCOMPLETE`, severity inherited from the original blocker.
+- **Did the fix reach the sites coupled to it?** Coupled sites at this layer are listed in `_review-common/blocker-classes.md`'s `REMEDIATION_INCOMPLETE` entry (vision clause). A fix that landed in one entry and not its neighbor reads as closed while its consequence is unbuilt → `REMEDIATION_INCOMPLETE`, severity inherited from the original blocker.
 - **Was the arbitration recorded?** An arbitration made to close a prior blocker with no `Status: bound` entry in `specs/decisions.md`, or a map entry citing an entry that does not exist (resolved by heading, not by date alone) → `DECISIONS_PROVENANCE_GAP`, HIGH.
 
 Both classes are exempt from ephemeral carry-forward: each is an assertion about the completeness of the carry-forward record itself. Surviving coupled sites feed Stage 2 as seeds rather than waiting for a persona to rediscover them.
@@ -402,6 +391,7 @@ Use `~/.claude/skills/_review-common/agent-prompt.md`. Substitute:
 - `{audit_report_bullets}` — Stage 1 audit (compact bullets)
 - `{pre_resolved_hard_findings}` — Stage 1 HARDs
 - `{active_critical_pair_subset}` — `P-CLASS-SCOPE, P-FULL-FILE, P-VISION-WHAT-NOT-HOW, P-VISION-SPLIT-LINE-PREDICATE, P-VISION-COVERAGE-TWO-STATE, P-VISION-NO-STATUS, P-VISION-MAP-IS-CLAIM, P-VISION-NAMES-ARE-DIRECTOR, P-VISION-CYCLES-LEGAL, P-VISION-SECTION-BOUND`
+- `{settled_sections}` / `{last_clean_round}` — per `_review-common/round-memory.md` § Settled-section bar: the H2 sections whose hash matches `clean_section_hashes`, and `last_clean_round`; `none` / `n/a` before the first clean verdict
 - `{target_locator}` — the vision path
 - `{how_to_get_it}` — `Read <vision-path>`; agents Read source-of-truth files (`CLAUDE.md`, project memory, `specs/README.md`, shipped specs, decisions logs, persona files) on demand. **Agents never read `handoffs/`.**
 - `{pr_description_or_brief_mapping}` — N/A (vision is the root artifact; there is no upstream mapping)
@@ -409,15 +399,17 @@ Use `~/.claude/skills/_review-common/agent-prompt.md`. Substitute:
 - `{skill_specific_preamble}` — none (Stage 1's coverage and map-conformance blocks are the ground-truth substitute)
 - `{skill_specific_resets_block}` — none (RESETs are an engineering-plan-only mechanism)
 
-Vision is large. Pass the map section inline and instruct agents to `Read` the rest of the document in full. The orchestrator does NOT inline source-of-truth file contents — agents Read on demand.
+Vision is large. Pass the map section inline and instruct agents to `Read` the rest of the document in full. The orchestrator does not inline source-of-truth file contents — agents Read on demand.
 
 ### Author-sidecar consultation in agent prompts
 
-When the author sidecar is present, prepend the standard directive: list `claims_verified` and `self_prosecution_findings` counts; instruct that author-verified claims MUST NOT be re-prosecuted as hallucinations without citing a *specific change* in `CLAUDE.md` / project memory / `specs/README.md` / a shipped spec since `last_vision_sha256`. When absent, omit.
+When the author sidecar is present, prepend the standard directive: list the `claims_verified` count; instruct that author-verified claims must not be re-prosecuted as hallucinations without citing a *specific change* in `CLAUDE.md` / project memory / `specs/README.md` / a shipped spec since `last_vision_sha256`. When absent, omit.
 
 ---
 
 ## Stage 3 — Orchestrator decision
+
+**Settled-section bar and round ceiling (before critical-pair filtering).** Apply `_review-common/round-memory.md` § Settled-section bar to every finding, then § Round ceiling when `round_number >= ROUND_CEILING`. Record each retraction and each ceiling diversion in the verdict's retractions block with the rule that fired.
 
 Runs in the main thread, per `~/.claude/skills/_review-common/orchestrator.md`.
 
@@ -425,13 +417,13 @@ Runs in the main thread, per `~/.claude/skills/_review-common/orchestrator.md`.
 
 Confirm Stage 1 mechanical fixes are in place. Filter Stage 2 fix lists against the active critical-pair policies (retract contradicting findings; note in verdict). Retract duplicates of Stage-1 hard findings, findings contradicting an Active `Status: bound` entry, and author-sidecar-verified claims lacking a concrete upstream-change citation. Detect cross-persona disagreement on the same span → `STABLE_DISAGREEMENT` (do not auto-apply). Consolidate non-conflicting fixes, group by section, apply in a single editing pass ordered by severity.
 
-**Cross-file fix scope (vision layer).** This skill edits ONLY `vision.md`. A fix whose substance binds beyond it is never auto-applied:
+**Cross-file fix scope (vision layer).** This skill edits only `vision.md`. A fix whose substance binds beyond it is never auto-applied:
 
-- **`CLAUDE.md`** (including the vocabulary table) → DO NOT auto-edit. `OPEN_QUESTION`: "fix would amend CLAUDE.md — the director arbitrates whether the ledger changes or vision is re-scoped."
-- **Project memory** (`~/.claude/projects/<project>/memory/*`, `MEMORY.md`) → DO NOT auto-edit. `OPEN_QUESTION`.
-- **A `specs/<slug>/spec.md`** → DO NOT auto-edit. `MAP_CONFORMANCE_GAP` or `VISION_AMENDMENT_NEEDED`: "fix would amend a shipped spec — the director arbitrates which side moves."
-- **`specs/README.md`** → DO NOT auto-edit. The roster is the author's to maintain; a fix that belongs there is `DECOMPOSITION_STATUS_LEAK` against the map with the roster named as the destination.
-- **`specs/decisions.md`** → DO NOT auto-edit. A boundary that needs binding is `SPEC_BOUNDARY_UNBOUND`; the director binds it and the entry lands in the log.
+- **`CLAUDE.md`** (including the vocabulary table) → do not auto-edit. `OPEN_QUESTION`: "fix would amend CLAUDE.md — the director arbitrates whether the ledger changes or vision is re-scoped."
+- **Project memory** (`~/.claude/projects/<project>/memory/*`, `MEMORY.md`) → do not auto-edit. `OPEN_QUESTION`.
+- **A `specs/<slug>/spec.md`** → do not auto-edit. `MAP_CONFORMANCE_GAP` or `VISION_AMENDMENT_NEEDED`: "fix would amend a shipped spec — the director arbitrates which side moves."
+- **`specs/README.md`** → do not auto-edit. The roster is the author's to maintain; a fix that belongs there is `DECOMPOSITION_STATUS_LEAK` against the map with the roster named as the destination.
+- **`specs/decisions.md`** → do not auto-edit. A boundary that needs binding is `SPEC_BOUNDARY_UNBOUND`; the director binds it and the entry lands in the log.
 
 Record cross-file escalations in `cross_file_escalations[]`.
 
@@ -499,7 +491,7 @@ The output **leads with the map diff**, because the director is the reader. Coun
 
 **Round:** {round_number} {| `(round 1 — no prior state)` | `(loaded from cache: {n-1} → {n})`}
 **State source:** {`Loaded from ~/.claude/cache/review-state/<project>__vision.json` | `Round 1 (no prior state)`}
-**Author sidecar:** {`consulted; N claims verified skipped; M self-prosecution findings skipped` | `absent (map was hand-written)` | `present but SHA differs (treated as hint)`}
+**Author sidecar:** {`consulted; N claims verified skipped` | `absent (map was hand-written)` | `present but SHA differs (treated as hint)`}
 **Authoring mode warning:** {`none` | `sidecar reports authoring_mode: "draft" — /vision-author --draft skipped its gates`}
 **Personas:** {names}
 **Stage 0 plan-lint:** PASS / FAIL ({rule ids})
@@ -563,26 +555,26 @@ If `APPROVED`: bind the outstanding boundary calls in `specs/decisions.md`; the 
 
 ## Hard rules
 
-- **The compatibility gate runs first.** No `vision.md` at the repo root → decline in one line and stop. Never ask; detect by file presence.
-- **Status-frontmatter check runs before Stage 0.** A vision with `Status: needs-user-input` is mid-cycle; refuse and point at `/vision-author`.
-- **Stage 0 is mandatory and runs `/plan-lint` first.** Lint is the deterministic floor; the format check sits on top of it. A vision with a malformed map entry is unprosecutable.
-- **The map must be vision's last section.** A map that is not last orphans every `vision §N` reference below it and fails Stage 0.
-- **Stage 1 is mandatory** and has NO upstream trace. Its targets are internal consistency, the invariant ledger, coverage enumerated from vision, the shipped specs, the cut list and decision ledger, and the prior round's remediation.
-- **Coverage is enumerated from `vision.md`, never from the map.** Reading the map forward cannot surface an omission.
-- **Map conformance quotes both sides.** An assertion of divergence with only one side quoted is retracted under P-VISION-MAP-IS-CLAIM.
-- **Round Memory Pass is mandatory.** State file at `~/.claude/cache/review-state/<project>__vision.json` (NOT in the repo).
-- **Author sidecar consultation is mandatory when the sidecar exists.** Re-prosecuting author-verified claims without a concrete upstream-change citation is forbidden. Coverage and the dry run are recomputed regardless; disagreement is `AUTHOR_GATE_DRIFT`.
-- **`handoffs/` is never read** — not by the orchestrator, not by a persona agent, not to resolve a parked item.
-- **Cross-file fix scope is mandatory.** This skill edits ONLY `vision.md`. `CLAUDE.md`, project memory, a shipped spec, `specs/README.md`, and `specs/decisions.md` escalate.
-- **Bound entries are constraints.** A persona finding contradicting an Active `Status: bound` entry is retracted, not relitigated — except where the shipped spec itself falsifies the bound entry, which is the defect.
-- **Names are never coined here.** A finding proposing a spec name, domain term, or element name routes to `OPEN_QUESTION`.
-- **Same-round focused re-prosecution is mandatory** when ANY of: Stage 3d fixes > 0, cross-file escalations > 0, or falsified-claim count > 0. Bounded: exactly one re-pass.
-- **Stage 2 agents return fix lists; never edit files.** All edits applied by the orchestrator in Stage 3.
-- **Never** mark CLOSED or APPROVED while one of the **gating** classes the registry lists for this layer is non-empty (`~/.claude/skills/_review-common/blocker-classes.md` § Verdict gates → Vision review). `SPEC_BOUNDARY_UNBOUND` is the carve-out: it gates CLOSED and not APPROVED. `POLISH_PLATEAU` and the other non-blocking classes gate neither — they are surfaced, not enforced.
-- **Never** weaken the map to resolve a finding — no dropped entry, no softened predicate, no third coverage state, no gap laundered into the unowned block.
-- **Always** quote verbatim from vision, the ledger, a shipped spec, a decisions log, or the audit_report when justifying a finding.
-- **No multi-round inner loop.**
-- **Do not re-run `/vision-author` to clear a completed review.**
+- The compatibility gate runs first. No `vision.md` at the repo root → decline in one line and stop. Never ask; detect by file presence.
+- Status-frontmatter check runs before Stage 0; `needs-user-input` refuses per above.
+- Stage 0 is mandatory and runs `/plan-lint` first; lint is the deterministic floor.
+- The map must be vision's last section — a map that is not last orphans every `vision §N` reference below it and fails Stage 0.
+- Stage 1 is mandatory and has NO upstream trace.
+- Coverage is enumerated from `vision.md`, never from the map.
+- Map conformance quotes both sides; an assertion with only one side quoted is retracted under P-VISION-MAP-IS-CLAIM.
+- Round Memory Pass is mandatory; state lives at `~/.claude/cache/review-state/<project>__vision.json`, not in the repo.
+- Author sidecar consultation is mandatory when the sidecar exists; coverage and the dry run are recomputed regardless, and disagreement is `AUTHOR_GATE_DRIFT`.
+- `handoffs/` is never read — not by the orchestrator, not by a persona agent, not to resolve a parked item.
+- Cross-file fix scope is mandatory; this skill edits only `vision.md`.
+- Bound entries are constraints, retracted not relitigated — except where the shipped spec itself falsifies the bound entry, which is the defect.
+- Names are never coined here; a proposed spec/domain/element name routes to `OPEN_QUESTION`.
+- Same-round focused re-prosecution is mandatory when Stage 3d fixes, cross-file escalations, or falsified claims are each > 0 — exactly one re-pass.
+- Stage 2 agents return fix lists; only the orchestrator edits, in Stage 3.
+- Never mark CLOSED or APPROVED while a gating class (§ Verdict gates → Vision review in `blocker-classes.md`) is non-empty. `SPEC_BOUNDARY_UNBOUND` gates CLOSED and not APPROVED; `POLISH_PLATEAU` and other non-blocking classes gate neither.
+- Never weaken the map to resolve a finding — no dropped entry, no softened predicate, no third coverage state, no gap laundered into the unowned block.
+- Always quote verbatim when justifying a finding.
+- No multi-round inner loop.
+- Do not re-run `/vision-author` to clear a completed review.
 
 ## Compliance self-check (before rendering verdict)
 
@@ -622,9 +614,7 @@ If `APPROVED`: bind the outstanding boundary calls in `specs/decisions.md`; the 
 
 ## Relationship to sister skills
 
-- **`/vision-author`** writes the map and the author sidecar this skill consults. The author runs its gates at write time; this skill prosecutes what the author missed, what the director introduced by hand, and what the specs shipped since have falsified.
-- **`/spec-author`** consumes the map as its upstream: a CLOSED verdict here unblocks `/spec-author <slug>`, and an APPROVED one unblocks only the specs no pending boundary call touches.
-- **`/spec-review`** re-tests every split line against a concrete rule each time a spec is authored, and files `MAP_CONFORMANCE_GAP` against the same map from below. That downstream re-test is the backstop that keeps split lines honest; a defect it surfaces belongs upstream, feeding the next `/vision-author` invocation.
+- **`/vision-author`** writes the map and the author sidecar this skill consults.
+- **`/spec-author`** consumes the map as its upstream, per the CLOSED/APPROVED semantics in § Render verdict.
+- **`/spec-review`** re-tests every split line each time a spec is authored, and files `MAP_CONFORMANCE_GAP` against the same map from below; a defect it surfaces belongs upstream, feeding the next `/vision-author` invocation.
 - **`/explain-blockers`** and **`/solve-blockers`** triage this skill's `### Blockers` block and the boundary calls an APPROVED verdict leaves outstanding.
-
-Vision is the root artifact; this skill exists to give its decomposition the same adversarial review surface the spec, brief, engineering plan, and chunk plans already enjoy.

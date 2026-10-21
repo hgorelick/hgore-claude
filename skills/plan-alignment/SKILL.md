@@ -44,7 +44,7 @@ Resolves `features/<feature>/brief.md` and `features/<feature>/decisions.md`.
 
 4. **Surface the open questions.** Three to five, drawn from what the brief left unresolved and what reading the code turned up. Questions whose answer changes which direction wins go first — those are the real decision, and the direction choice may follow from them rather than the other way around.
 
-5. **Ask, with a pick.** End in `AskUserQuestion` with the directions as options. State your recommendation and one sentence of why, leading with what the call commits to. Cluster questions that share one answer into a single call.
+5. **Ask, with a pick.** End with the question in plain text, never the `AskUserQuestion` popup — the popup covers the directions the operator has to read to choose. Name the directions as the options. State your recommendation and one sentence of why, leading with what the call commits to. Cluster questions that share one answer into a single call.
 
 6. **Record the decision.** Append to `features/<feature>/decisions.md`:
 
@@ -67,7 +67,7 @@ Directions are named for what they do (`resolver-owned flag`, `client-side deriv
 
 - **It does not write the engineering plan.** No chunk index, no slugs, no dependency graph.
 - **It does not re-open scope.** Scope questions belong to the brief. If a direction only works by changing a Goal or moving something between Scope buckets, that is a brief amendment — say so and stop, rather than quietly choosing the direction that reshapes the scope.
-- **It does not produce a document.** The `decisions.md` entry is the entire artifact. An alignment write-up is overhead nobody reads twice.
+- **It does not produce a document** beyond the `decisions.md` entry — an alignment write-up is overhead nobody reads twice.
 
 ## Relationship to sister skills
 

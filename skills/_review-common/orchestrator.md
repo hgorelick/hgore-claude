@@ -42,7 +42,7 @@ Class A findings — the brief-conformance and scope-parity classes (`BRIEF_NONG
 
 Main thread, LLM judgment, **never a sub-agent spawn**. The orchestrator made the edits; it knows what it wrote, and delegating verification loses that.
 
-Fixes rewrite prose, and a mechanical rewrite can flip a true claim into a false one — "the handler returns `Result`", "this chunk only touches files matching `<glob>`", "matches the existing pattern in `<file>`". The next round would then prosecute the new, false text, and the user would watch the reviewer argue with its own writing.
+Fixes rewrite prose, and a mechanical rewrite can flip a true claim into a false one — "the handler returns `Result`", "this chunk only touches files matching `<glob>`". Left unchecked, the next round would prosecute the new, false text instead.
 
 1. **Identify added or rewritten prose** by comparing against the pre-fix version held in memory.
 2. **Identify verifiable claims** — behavior ("X returns Y when Z"), scope, constraint (a type signature), cross-reference ("matches the pattern in `<file>`"). Skip stylistic edits, section headers, aspirational language ("aim to", "ideally"), and open-ended commentary that asserts no current fact ("future work may consider…").
@@ -55,12 +55,12 @@ Record `verification_attempts / verified / falsified / new_blockers_filed` for t
 
 Runs after post-fix premise verification, before classification. **Exactly one pass. Never an inner loop.**
 
-Fix prose is prose, and it has not been prosecuted. Without this pass the round exits and the *next* round finds the defects — a convention added with no test enforcing it, a new accessor with no contract test, a corrected claim that introduced a second wrong one. Catching that inside the round is far cheaper than re-prosecuting the whole artifact next round.
+Fix prose is prose, and it has not been prosecuted. Without this pass the *next* round finds the defects instead — a convention added with no test enforcing it, a corrected claim that introduced a second wrong one. Catching it inside the round is far cheaper than re-prosecuting the whole artifact next round.
 
 1. **Capture the diff hunks** written during fix application and claim correction, as (file, before, after) tuples. Cross-file edits to `decisions.md` or the engineering plan are included.
 2. **Spawn one focused agent per persona** that reviewed in Stage 2, using `agent-prompt.md` with the **same substitutions Stage 2 used**, overriding only these:
    - **The slot carrying the diff hunks.** Each host names its own — `{target_locator}` (artifact path plus the hunks as before/after blocks) or `{audit_report_bullets}` (a "Diff hunks under review" block listing each path, line range, and verbatim added text). Either is fine; the host's choice is authoritative.
-   - `{skill_specific_extensions}` — *Review ONLY the diff hunks below. The whole artifact was prosecuted in Stage 2; this pass exists to catch defects introduced by the orchestrator's own edits. File findings on the rewritten prose's internal consistency, test-coverage gaps for newly-added conventions or contracts, cross-reference correctness, unverified claims, and discipline gaps where a convention was added but nothing enforces it. HIGH and MEDIUM only — LOW-severity polish on fresh prose is next round's territory.*
+   - `{skill_specific_extensions}` — *Review only the diff hunks below. The whole artifact was prosecuted in Stage 2; this pass exists to catch defects introduced by the orchestrator's own edits. File findings on the rewritten prose's internal consistency, test-coverage gaps for newly-added conventions or contracts, cross-reference correctness, unverified claims, and discipline gaps where a convention was added but nothing enforces it. HIGH and MEDIUM only — LOW-severity polish on fresh prose is next round's territory.*
    - `{skill_specific_preamble}`, where the host marks the pass (`re_pass: focused_diff_hunks; round_number: <N>; original_pass_completed: yes`).
 
    Every other substitution carries over verbatim. Omitting them produces a malformed prompt that under-constrains the persona.

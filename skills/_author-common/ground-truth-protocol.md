@@ -2,7 +2,7 @@
 
 Loaded by `/spec-author`, `/brief-author`, `/engineering-plan-author`, `/plan-author`. The hosting skill calls this protocol after the first-draft prose is in memory but BEFORE emission. Output is a fixed-up draft plus a sidecar artifact recording every claim verified, dropped, or softened.
 
-The cost model: every verifiable claim costs one Read or grep call. A 500-line chunk plan with ~80 verifiable claims costs ~80 tool calls at write time. The reviewer skill, prosecuting the same plan with hallucinated anchors, costs ~5 rounds × 5 personas × ~30 calls = ~750 calls plus the user's arbitration time. Front-load the cost.
+Every verifiable claim costs one Read or grep call at write time — cheap relative to the reviewer re-discovering the same hallucinated anchor across several rounds of persona prosecution plus the user's arbitration time. Front-load the cost.
 
 ---
 
@@ -102,7 +102,7 @@ Substrings that assert a fact about an external API the chunk integrates with.
 
 Three carve-outs. Each requires the carve-out be explicit in the draft and recorded in the sidecar.
 
-**Carve-out 1 — Identifiers the chunk introduces (A-VERIFY-vs-INVENT).** A chunk plan's §Owns / §Contracts changed / §Acceptance criteria sections describe identifiers the implementer will create. These need NOT exist at write time. The author skill marks them in the sidecar as `introduced_identifiers: [...]`. The reviewer reads this list and does not prosecute these as hallucinations. Any reference to an introduced identifier OUTSIDE the chunk's owns set (e.g., a sibling chunk's plan referencing it before this one ships) is a cross-chunk wiring issue and goes through the engineering-plan's decisions-closure.
+**Carve-out 1 — Identifiers the chunk introduces (A-VERIFY-vs-INVENT).** A chunk plan's §Owns / §Contracts changed / §Acceptance criteria sections describe identifiers the implementer will create. These need not exist at write time. The author skill marks them in the sidecar as `introduced_identifiers: [...]`. The reviewer reads this list and does not prosecute these as hallucinations. Any reference to an introduced identifier OUTSIDE the chunk's owns set (e.g., a sibling chunk's plan referencing it before this one ships) is a cross-chunk wiring issue and goes through the engineering-plan's decisions-closure.
 
 **Carve-out 2 — Future-tense prescriptions.** Prose that says "the implementer SHALL emit a banner of byte-format X" doesn't claim X exists; it specifies X. The byte-format itself MAY be invented (the chunk owns the format) or MAY echo an existing format (verify if the latter — V2/V3). The author skill flags this distinction when scanning: future-tense modal verbs (`shall`, `must`, `will`, `MUST`) attached to constructs the chunk owns are prescriptions, not anchor claims.
 
@@ -112,21 +112,21 @@ Three carve-outs. Each requires the carve-out be explicit in the draft and recor
 
 ## Procedure (deterministic)
 
-The hosting skill runs this AFTER first-draft prose is in memory and BEFORE the self-prosecution phase.
+The hosting skill runs this AFTER first-draft prose is in memory and BEFORE its emission stage.
 
 1. **Tokenize the draft.** Walk the markdown. For each line, scan for the patterns in Classes V1–V5. Build a verification queue: `[(line_number, claim_text, class, verification_command), ...]`.
 
 2. **Skip carve-outs.** For each entry, check whether the claim falls under Carve-out 1 (identifier appears in §Owns / §Contracts / §Acceptance), Carve-out 2 (future-tense prescription on a chunk-owned construct), or Carve-out 3 (draft mode). If yes, mark `verification_status: skipped_<carve_out_id>` and continue.
 
-3. **Execute verification calls — delegated to haiku verifier batches.** Per `_review-common/principles.md` § Station model policy, the mechanical checks run in `model: "haiku"` subagents, NOT in the author's main thread. Two reasons: the checks are pure existence/quote verification (no judgment), and running them inline floods the expensive main thread's context with file contents that are needed only long enough to produce a one-line verdict.
+3. **Execute verification calls — delegated to haiku verifier batches.** Per `_review-common/principles.md` § Station model policy, the mechanical checks run in `model: "haiku"` subagents, not in the author's main thread. Two reasons: the checks are pure existence/quote verification (no judgment), and running them inline floods the expensive main thread's context with file contents that are needed only long enough to produce a one-line verdict.
 
    - **Partition the queue into batches by file locality** (~15–25 claims per batch; every claim referencing the same file lands in the same batch so that file is Read once). Spawn one `general-purpose` agent per batch with `model: "haiku"`, all in parallel.
-   - **Each verifier's prompt** contains its batch of `(line_number, claim_text, class, verification_command)` entries and instructs: run each verification (Read / grep / ls per the class tables above); return per claim `{line, claim, class, check: "holds" | "fails" | "differs", evidence: "<verbatim grep hit or Read quote with path:line>"}`. Verifiers report facts only — they do NOT decide outcomes, propose edits, or touch the draft. `check: "differs"` means the referent exists but not as described (wrong count, drifted line, renamed heading), with the observed reality quoted in `evidence`.
+   - **Each verifier's prompt** contains its batch of `(line_number, claim_text, class, verification_command)` entries and instructs: run each verification (Read / grep / ls per the class tables above); return per claim `{line, claim, class, check: "holds" | "fails" | "differs", evidence: "<verbatim grep hit or Read quote with path:line>"}`. Verifiers report facts only — they do not decide outcomes, propose edits, or touch the draft. `check: "differs"` means the referent exists but not as described (wrong count, drifted line, renamed heading), with the observed reality quoted in `evidence`.
    - **Keep in the main thread:** claims whose verification needs WebFetch (rare V5 cases with no project wrapper), and any claim the verifier returns with ambiguous evidence — re-verify those inline before deciding.
    - **The main thread maps checks to outcomes.** `holds` → `verified` (or `verified_softened` when the drift-hardening rule applies); `fails`/`differs` → the class's fail action (`corrected` / `dropped` / `restructured`) — these are judgment calls and stay at the session model. The verifier's `evidence` field is copied verbatim into the `ground_truth_log`.
    - **Record `ground_truth_model: "haiku"`** in the sidecar (alongside the fields in step 6) so the delegation is auditable. If verification ran inline (e.g., a tiny queue where spawn overhead exceeds the savings — under ~10 claims total), record the model actually used.
 
-   The downstream guard for verifier error is already in place: self-prosecution personas can file `exclusion_challenge` findings against wrong `ground_truth_log` entries, and the orchestrator re-verifies each challenge itself. A rising upheld-challenge rate after this delegation is the signal to revisit the haiku pin — check `sidecar.exclusion_challenges` before assuming the tier is fine.
+   The downstream guard for verifier error is the reviewer: its personas can file `exclusion_challenge` findings against wrong `ground_truth_log` entries, and the review orchestrator re-verifies each one itself. A rising upheld-challenge rate in review state is the signal to revisit the haiku pin.
 
 4. **Record outcomes.** For each claim:
    - `verified` — claim survives verification verbatim. No edit.
@@ -162,13 +162,13 @@ The hosting skill runs this AFTER first-draft prose is in memory and BEFORE the 
 
    The reviewer (`/plan-review-v2` etc.) reads `introduced_identifiers` and skips Hallucination findings on those names, and reads `ground_truth_log` to skip re-prosecuting Class V1–V5 claims the author already verified.
 
-7. **Hand off to self-prosecution.** The hosting skill then calls the self-prosecution protocol on the now-fixed-up draft.
+7. **Hand off to emission.** The hosting skill continues to its next stage on the now-fixed-up draft.
 
 ---
 
-## What this protocol does NOT do
+## What this protocol does not do
 
-- **Stylistic critique.** Awkward sentences, redundant prose, unclear voice — that's self-prosecution territory, not ground-truth.
+- **Stylistic critique.** Awkward sentences, redundant prose, unclear voice — that's the reviewer's territory, not ground-truth.
 - **Scope/concern enforcement.** One-concern check is a separate gate run before this protocol; if the chunk fails one-concern, ground-truth doesn't run.
 - **Inventing fixes for invented prose.** When a claim is dropped, the protocol drops; it does not invent a new claim to fill the gap. If the gap matters, that's an `OPEN_QUESTION` for the user to fill, surfaced in the sidecar.
 - **Plan-lint.** `/plan-lint` is a separate deterministic gate run BEFORE ground-truth; structural defects don't reach ground-truth.

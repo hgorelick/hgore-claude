@@ -16,7 +16,7 @@
 
 ## Goal
 
-<One sentence. What this chunk delivers when merged. MUST NOT contain " and " — if it does, split the chunk into two slugs. The Factoring Contract below enforces single-concern; this Goal sentence is the human-readable form of that constraint.>
+<One sentence. What this chunk delivers when merged. must not contain " and " — if it does, split the chunk into two slugs. The Factoring Contract below enforces single-concern; this Goal sentence is the human-readable form of that constraint.>
 
 ## Brief link
 
@@ -51,7 +51,7 @@ Machine-checkable structural contract for this chunk. `/plan-lint` parses these 
 - `path/to/existing.ts` — <what changes>
 - `path/to/new.ts` — <purpose; mark NEW>
 
-**Reads (no writes)** — files this chunk depends on but does not modify. Every path here MUST already exist when this chunk starts: either in a prior chunk's Owns set (declared by slug below) or pre-existing in the repo at HEAD before the feature began.
+**Reads (no writes)** — files this chunk depends on but does not modify. Every path here must already exist when this chunk starts: either in a prior chunk's Owns set (declared by slug below) or pre-existing in the repo at HEAD before the feature began.
 
 - `path/to/dep.ts` — pre-existing
 - `path/to/from-prior.ts` — owned by `<prior-slug>`
@@ -60,7 +60,7 @@ Machine-checkable structural contract for this chunk. `/plan-lint` parses these 
 
 - `path/to/sibling-owned.ts` — owned by `<sibling-slug>`; do not touch
 
-**Single concern** — one sentence. MUST NOT contain " and " (case-insensitive). If you can't compress this chunk's deliverable into one " and "-free sentence, split the chunk.
+**Single concern** — one sentence. must not contain " and " (case-insensitive). If you can't compress this chunk's deliverable into one " and "-free sentence, split the chunk.
 
 > <One sentence.>
 
@@ -100,7 +100,7 @@ Specific cases, not "test the thing."
 
 ## Acceptance criteria
 
-Observable, testable conditions. User-visible where possible. Each item MUST name one of: a command that exits 0, a test that passes by name, a file that exists with a named symbol, a gate (lint/typecheck/test) that is green, or a user-visible behavior verifiable by manual click. `/plan-lint` rejects items containing the bare verbs **implement**, **complete**, **works**, **ensure**, or **handle** without a measurable predicate after them — those are scope discretion in disguise.
+Observable, testable conditions. User-visible where possible. Each item must name one of: a command that exits 0, a test that passes by name, a file that exists with a named symbol, a gate (lint/typecheck/test) that is green, or a user-visible behavior verifiable by manual click. `/plan-lint` rejects items containing the bare verbs **implement**, **complete**, **works**, **ensure**, or **handle** without a measurable predicate after them — those are scope discretion in disguise.
 
 - [ ] <e.g. "Eligible user sees the 'Recover streak' card on home screen the day after a miss.">
 - [ ] <e.g. "Tapping the card navigates to `/streak/recover` and shows the make-up session.">

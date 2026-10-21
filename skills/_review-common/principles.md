@@ -4,7 +4,7 @@ Loaded by `/review-pr-v2`, `/plan-review-v2`, `/engineering-plan-review-v2`, `/b
 
 ## Stance
 
-**REPO REALITY IS LAW.** Every finding, fix, and fact MUST be grounded in files that exist *right now, on this branch*. If a persona cannot produce `path:line` + a verbatim quote, the finding does not exist. Stage 1 grounds objective claims; later stages are forbidden from re-prosecuting Stage-1-verified facts AND from filing new findings without producing the same kind of evidence.
+**Repo reality is law.** Every finding, fix, and fact must be grounded in files that exist *right now, on this branch*. If a persona cannot produce `path:line` + a verbatim quote, the finding does not exist. Stage 1 grounds objective claims; later stages are forbidden from re-prosecuting Stage-1-verified facts AND from filing new findings without producing the same kind of evidence.
 
 **Cite or drop it.** Every finding states `path:line` and quotes the authority it violates (spec, persona rule, project invariant, existing test). Verbatim quote, not summary. Vibes-based findings AND vibes-based acquittals are inadmissible.
 
@@ -18,20 +18,23 @@ Personas reliably file **one instance of a recurring category per round** — th
 
 **Fix-list, don't annotate.** Persona agents return fix lists; they do not edit files or run gates. The orchestrator applies all fixes once, runs gates after, commits.
 
-**Prosecute, don't collaborate.** A persona's job is to find the reason this PR/plan will *fail*, not to polish prose. Construct scenarios where executing the artifact verbatim produces a broken result.
+**Find where it breaks.** A persona's job is to find where executing the PR or plan as written produces a broken result, and to name the inputs or state that trigger it. Polishing prose is not the job. Report every such place you find. The orchestrator filters by severity, so personas do not.
 
 ## Banned rationalizations
 
-Any finding (or acquittal) using one of these is automatically discounted:
+**Evidence.** A finding or an acquittal rests on evidence observed this run. These are not evidence, and a finding or acquittal resting on them is discounted:
 
-- "minor", "nit only", "not worth fixing", "good enough", "acceptable residual"
-- "it was already broken", "pre-existing", "not introduced by this PR" (defects in files the PR touches are owned by the PR)
-- "out of scope" (for defects *in the diff* or *in the plan body*)
-- "we can fix it later", "tracked elsewhere", "follow-up"
-- "the tests pass so it's fine"
-- "I searched for the literal pattern" (without generalizing to case variants, plurals, alternate forms)
-- "probably exists", "should exist", "standard convention", "common pattern"
-- "author will figure it out", "trusted author"
+- "probably exists", "should exist", "standard convention", "common pattern": Read or grep first.
+- "I searched for the literal pattern": also check case variants, plurals, and alternate forms.
+- "the tests pass so it's fine": name the test that covers the failure.
+- "author will figure it out", "trusted author".
+
+**Labels are not dispositions.** A real defect is fixed or filed. A label does not wave it off:
+
+- "it was already broken", "pre-existing", "not introduced by this PR": defects in files the PR touches belong to the PR.
+- "out of scope" applies only outside the diff and outside the plan body.
+- "minor", "nit", "good enough": grade the finding LOW instead. LOW findings count toward the polish floor and do not block APPROVED below it.
+- "follow-up", "tracked elsewhere", "we can fix it later": deferral is the director's call. The sanctioned paths are the Round ceiling's `ceiling_residuals` (`round-memory.md` § Round ceiling) and a bound `decisions.md` acceptance row. Personas report the finding either way. The orchestrator decides where it goes.
 
 For engineering plans specifically:
 - "every chunk roughly maps to a goal" — every chunk maps **explicitly** in Brief Mapping, or it doesn't map.
@@ -40,7 +43,7 @@ For engineering plans specifically:
 - "rollback is obvious" — rollback path is named and verified or it doesn't exist.
 - "the brief Non-goal is too strict" — that's a brief-amendment, not a plan-level override. If a Non-goal genuinely needs relaxing, amend the brief; do not silently absorb the contradiction into `decisions.md`.
 
-LOW severity may include genuine polish ("nit", "minor") when the finding is real but cosmetic. LOW findings are subject to the polish floor in the verdict — they do not block APPROVED if total Tier-2 weight is below floor.
+LOW severity covers genuine polish, where the finding is real but cosmetic.
 
 ## Cross-artifact authority order
 
@@ -66,7 +69,7 @@ A bound entry wins over a later-round reviewer finding on the same wiring questi
 
 **Class C — Chunk-internal detail.** Test names, single-file function names, helper signatures inside one chunk's scope, internal phase splits. For Class C, the chunk plan is authoritative on its own internals; neither `decisions.md` nor `engineering-plan.md` should re-prosecute chunk-internal detail (per `P-EP-IMPL-DETAIL`).
 
-**What counts as a bound entry.** Only a `decisions.md` entry whose `Status:` is `bound` carries the authority above. The log is append-only, so a decision a later entry replaces is never deleted — it is marked `Status: superseded by "<title>" (<date>)` (a newer bound entry now governs the same surface) or `Status: obsolete` (the decision no longer applies at all) and moved to the log's `## Archived (superseded/obsolete)` section. A superseded or obsolete entry does NOT bind, does NOT retract a later finding, and does NOT confer launch-acceptable authority (e.g. it cannot suppress a `SURFACE_PARITY_GAP`). Every scanner reads only the `## Active (bound)` head — or, in a flat log with no split, treats any `Status:` other than `bound` as retired. This is what stops a stale, narrower decision from silently beating the wider promise that replaced it — the exact hazard that accumulates when the same surface is re-arbitrated across many rounds (three "dismissal filtering covers X" entries, each widening the last, all left reading `bound`).
+**What counts as a bound entry.** Only a `decisions.md` entry whose `Status:` is `bound` carries the authority above. The log is append-only, so a decision a later entry replaces is never deleted — it is marked `Status: superseded by "<title>" (<date>)` (a newer bound entry now governs the same surface) or `Status: obsolete` (the decision no longer applies at all) and moved to the log's `## Archived (superseded/obsolete)` section. A superseded or obsolete entry does not bind, does not retract a later finding, and does not confer launch-acceptable authority (e.g. it cannot suppress a `SURFACE_PARITY_GAP`). Every scanner reads only the `## Active (bound)` head — or, in a flat log with no split, treats any `Status:` other than `bound` as retired. This is what stops a stale, narrower decision from silently beating the wider promise that replaced it — the exact hazard that accumulates when the same surface is re-arbitrated across many rounds (three "dismissal filtering covers X" entries, each widening the last, all left reading `bound`).
 
 **Classification at finding time.** When a reviewer persona files a finding that names a contradiction, the orchestrator classifies the finding's class before applying carry-forward filters:
 
@@ -76,11 +79,11 @@ A bound entry wins over a later-round reviewer finding on the same wiring questi
 
 When the class is ambiguous (a finding cites both a brief Non-goal and a wiring identifier), classify as Class A — the stricter class wins, because a brief Non-goal trespass dressed in wiring language is still a trespass.
 
-**Why the order is class-aware.** A single rule `decisions.md > brief.md > everything` produces the failure mode where `decisions.md` accumulates platform-additions across arbitration rounds that each contradict a brief Non-goal in isolation. Per-round, no reviewer flags it because the bound entry beats the brief; cumulatively, the engineering plan no longer respects the brief. Splitting the rule by class blocks the accumulation path without re-prosecuting wiring decisions the user has already arbitrated.
+**Why the order is class-aware.** A flat `decisions.md > brief.md > everything` rule lets `decisions.md` accumulate brief-Non-goal-contradicting entries one round at a time, since each round's bound entry beats the brief in isolation. Splitting the rule by class blocks that accumulation without re-prosecuting wiring decisions the user has already arbitrated.
 
 ## Outcome-scope parity
 
-A brief Goal commits the feature to producing its intended outcome *whole* — over every member of the domain it quantifies over, on the authoritative signal it names, before any irreversible action consumes that outcome. The recurring failure this principle guards against is a plan that passes every conformance and implementability check (the Goal maps to a delivering chunk; the cross-chunk decisions are bound; the plan is implementable) while silently substituting a **narrower** outcome than the author intended. Delivery-scope under-covering outcome-scope is a distinct property from conformance; it needs its own check. The substitution hides along three axes, and all three are the same defect wearing different clothes:
+A brief Goal commits the feature to producing its intended outcome *whole* — over every member of the domain it quantifies over, on the authoritative signal it names, before any irreversible action consumes that outcome. The recurring failure this principle guards against: a plan passes every conformance and implementability check while silently substituting a **narrower** outcome than the author intended. Delivery-scope under-covering outcome-scope is a distinct property from conformance and needs its own check. The substitution hides along three axes, all the same defect wearing different clothes:
 
 - **Domain.** A Goal quantifying over a domain — "across the catalog", "every live surface", "all real authors", "every Person the user can reach", "going forward" — is delivered over one surface / media type / call path / cohort while the others it also covers are left on a weaker proxy or on nothing.
 - **Authoritative basis.** A Goal that names the signal its outcome must be judged on — "the same junk verdict that governs the purge", "judged on the work itself", "on the restored author links" — is delivered on a *degraded proxy* of that signal instead (a title heuristic in place of the classifier verdict; a snapshot count in place of restored DB links).
@@ -111,6 +114,19 @@ This retires a whole class of finding **between sibling tracks** — file none o
 
 Within a **single** plan, chunk-to-chunk sequencing, expand-then-contract, and no-dead-scaffolding rules are unchanged — a chunk with no consumer **in its own plan** is still dead scaffolding, because a same-plan consumer would exist if the chunk were live.
 
+## Completeness lives at the sink; a chunk proves the mechanics of what it changes
+
+When a plan's DAG has a **dedicated acceptance/sink chunk** — the final node that depends on every delivering chunk and whose concern is the contract-level acceptance suite (the same chunk `GOAL_VERIFICATION_GAP` requires) — the **exhaustive proof that a shared artifact is complete and correct is that sink's job, not each upstream chunk's.** An upstream chunk proves the *behavior it directly introduces*: the mechanics of its own transform, and a gate for each fact it writes or re-points. It is **not** required to prove whole-artifact completeness — that every possible mis-record across the shared structure is caught — and a reviewer must not drive it there.
+
+This exists because whole-artifact completeness is an **open-ended surface at the chunk layer**: a chunk editing one part of a shared registry, table, or schema can always be asked "but did you also guard against a wrong value in some *other* part," with no natural bottom — the recurring failure of a chunk reaching many review rounds, each adding one more hypothetical guard, each resetting convergence, while the design was sound from the start. The sink converges completeness because it reads the *assembled* artifact against the whole feature and catches cross-chunk mis-records a single chunk cannot see. Nothing the chunk defers is lost: sibling chunks are co-delivered and nothing reaches users until the sink passes.
+
+Two guards keep this from becoming an excuse to under-test:
+
+- It applies **only when a sink chunk actually owns the completeness proof.** With no acceptance/sink chunk in the DAG, the completeness check has no other home and belongs to the chunk — deferring it then is `GOAL_VERIFICATION_GAP`, not this principle.
+- It never excuses a chunk from testing the **behavior it introduces.** A relocation, a re-point, a new mutation, a minted id — the chunk's own action — is tested in the chunk's own PR. The principle draws the line between "prove what your action does" (the chunk's) and "prove the whole artifact is complete" (the sink's); it does not move the first line.
+
+A finding demanding a chunk prove whole-artifact completeness that a named sink chunk owns is invalid — the fix is to note the sink owns it, not to grow the chunk. A finding that the chunk fails to test its *own* introduced behavior, or that *no* chunk (sink included) owns a required completeness proof, is valid.
+
 ## Severity and tier classification
 
 **Tier:**
@@ -128,7 +144,7 @@ Polish floor: Tier-2 weight ≤ 4 to avoid `POLISH_PLATEAU`.
 
 ## Plan style rules (forward-looking, not archaeological)
 
-A plan is a contract for an implementer with no context about how it was produced. It MUST NOT contain:
+A plan is a contract for an implementer with no context about how it was produced. It must not contain:
 
 - **Addendum sections.** Findings integrate into the section they correct.
 - **Review attribution.** No "Architecture review found…", "round-3 tribunal flagged…".
@@ -150,7 +166,6 @@ The pipeline's design premise is compute arbitrage: expensive-model judgment is 
 |---|---|---|---|
 | Ground-truth verification batches (V1–V5 checks) | `haiku` | Agent spawns per `_author-common/ground-truth-protocol.md` (procedure step: "Execute verification calls") | Existence + verbatim-quote checks are mechanical Read/grep; fail-action *decisions* stay in the author's main thread |
 | Persona prosecution (review-side Stage 2 + re-pass) | `sonnet` | Agent spawns per `_review-common/agent-prompt.md` § Model pin | Prosecution follows a fixed template against inlined rules; quality regressions are observable via the exclusion-challenge log and stage-1.5 miss recovery |
-| Self-prosecution personas (author-side) | `sonnet` | Agent spawns per `_author-common/self-prosecution-protocol.md` § Model pin | Same template, same observability |
 | Brief-conformance Prosecutor + Scope-fidelity Adversaries | `sonnet` (off-model; `opus` if session is Sonnet) | Per `_review-common/brief-conformance-prosecutor.md` § Model pin | Independence from the authoring model's priors is the point; cost drop is a side benefit |
 | Imagined-Implementer dry-run | `sonnet` | Agent spawn in `/engineering-plan-review-v2` | It simulates the *execution-tier* implementer — running it on the execution-tier model makes the simulation more faithful, not less |
 | Class Sweep (sibling enumeration) | `sonnet` | Agent spawns per `_review-common/class-sweep.md` § The sweep | Walking a declared peer-set against a fixed invariant is prosecution-class work against a fixed template; the peer-set-challenge step is procedural, not arbitration |
@@ -158,5 +173,12 @@ The pipeline's design premise is compute arbitrage: expensive-model judgment is 
 | Repo Reality Sweep (codebase-derived) | `sonnet` | Agent spawns per `_review-common/repo-reality-sweep.md` § The sweep | Reading shipped code against three fixed questions is execution-tier work; the judgment lives in the universe definitions and the trigger, both fixed by the host skill |
 | Chunk implementation (`/execute-plan`) | `sonnet` (intended) | Inline station — the tier is set at invocation; interactive runs ride the session model | The passed chunk plan is the contract that de-skills execution |
 | EP authoring, brief/spec authoring, `/solve-blockers` research, orchestrator fix-application | session model (Opus/Fable) | Main thread — no pin | Factoring and arbitration judgment is where the expensive model earns its cost; these decisions ripple through every downstream chunk |
+
+**Effort is the second lever, and on Opus 5.5 the stronger one.** Opus 5.5 at `medium` effort matches or beats Opus 5 at `high` on coding and review, in fewer tokens — so an effort level carried over from Opus 5 over-spends. Effort cannot be set per Agent spawn or in subagent frontmatter: every pinned agent runs at the session's effort. That makes the session setting the one control for the whole run:
+
+- **Interactive runs** start at `medium`, the Opus 5.5 default. Raise to `high` or `xhigh` only for EP authoring and `/solve-blockers` research, and only where a comparison on a past artifact showed a quality gain.
+- **Lower effort before adding prompt text.** When a station thinks longer than its work needs, lowering effort cuts thinking more reliably than an instruction to think less. Never add "think carefully" or "think step by step" lines to a skill: thinking is always on and effort sets its depth.
+
+The `sonnet` pins above predate Opus 5.5. Re-check each one in the same comparison: a pinned station on Sonnet against the same station on Opus 5.5 at `low`.
 
 Recording: every skill that spawns pinned agents records the model used in its state file / sidecar (`persona_model`, `conformance_gate_model`, `ground_truth_model`, `class_sweep_model`, `structural_sweep_model`) so an accidental inheritance is auditable. A recorded value that matches the session's expensive tier at a pinned station is a defect, not a preference.

@@ -15,20 +15,13 @@ Full teardown of a git worktree and everything it owns, plus an orphan sweep. Bu
   - **Omitted, shell is inside a worktree** → target that worktree.
   - **Omitted, ambiguous** (in the main checkout with multiple worktrees) → `git worktree list` and ask which one via `AskUserQuestion`.
 
-## Invoking this skill means the PR is merged — trust it, never re-verify (don't waste tokens)
+## Trust the invocation — never verify the merge
 
-**Invoking `/cleanup-worktree` IS the statement that the PR is merged.** With or without a `<name>`, the invocation itself asserts: *this worktree's PR has merged — tear it down.* That is what the command means. The user does not need to also type "it's merged" or "pr merged" — the invocation already said it. Treat the invocation exactly as the user telling you the PR has merged, and act on it.
-
-**TRUST it and act — do not spend a single tool call verifying the merge.** Do **NOT** run `gh pr view`, `git fetch`, `git merge-base`, or any status poll to prove the merge landed. Re-checking a fact the invocation already asserted wastes tokens and reads as mistrust — the user has explicitly asked not to do this. Do not let anything you happen to know from earlier in the session (that the PR was open, that CI was running) override the invocation — the invocation is newer and authoritative. Two traps to preempt:
-
-- A **squash merge** gives `git merge-base --is-ancestor` a FALSE NEGATIVE (the squashed commit has a new SHA). Do not let that tempt an escalation to GitHub — a clean tree plus a pushed branch already means there is no local work to lose.
-- `gh pr view` to confirm a merge is **never** a "local data-loss check" — it is network re-verification of the exact fact stated. Skip it.
-
-The only guard needed is the dirty-tree abort built into `git worktree remove` (Remove step below). Go straight to removal.
+Invoking `/cleanup-worktree` (with or without `<name>`) asserts the PR has merged. Act on it: do not run `gh pr view`, `git fetch`, `git merge-base`, or any status poll to confirm, and do not let earlier session knowledge (PR was open, CI running) override it. A squash merge makes `git merge-base --is-ancestor` return a false negative — that is not a reason to escalate to GitHub. The only guard is the dirty-tree abort built into `git worktree remove` (below). Go straight to removal.
 
 ## Procedure
 
-**`cd` to the repo root (main checkout) FIRST — this is required for a clean removal.** A worktree cannot be cleanly removed while the shell's cwd lives inside it: the shell gets stranded when the directory is deleted, and `git worktree remove` can abort. Every command below runs from `<main>` (the main checkout root), and each destructive command starts with `cd <main> && …` so it is unambiguous.
+**`cd` to the repo root (main checkout) FIRST.** A worktree can't be removed cleanly while cwd is inside it — the shell gets stranded, and `git worktree remove` can abort. Every command below runs from `<main>`, prefixed `cd <main> && …`.
 
 If cwd is the target worktree, resolve `<main>` first: `git worktree list` → the row tagged `[main]` (or the parent of `git rev-parse --path-format=absolute --git-common-dir`). Use that absolute path as `<main>` everywhere.
 
@@ -68,7 +61,7 @@ Then tear down any per-worktree Docker stack the project spins up (`docker compo
 
 Past removes have left residual empty dirs and stray stacks — always sweep, even when the target removed cleanly.
 
-- **Directory orphans:** diff `ls <main>/.worktrees/` against `git worktree list`. Any dir NOT registered is an orphan. Run `git -C <main> worktree prune`, then `rm -rf` any residual `.worktrees/*` dir that is unregistered AND empty (verify both before removing).
+- **Directory orphans:** diff `ls <main>/.worktrees/` against `git worktree list`. Any dir not registered is an orphan. Run `git -C <main> worktree prune`, then `rm -rf` any residual `.worktrees/*` dir that is unregistered AND empty (verify both before removing).
 - **Docker-stack orphans:** list `<project>-wt-*` compose projects (`docker compose ls -a`) and containers (`docker ps -a --filter name=<project>-wt-`). Any `<project>-wt-<x>` whose `<x>` is not a currently-registered worktree → `docker compose -p <project>-wt-<x> down -v`. Leave stacks backing active worktrees untouched. Only touch `<project>-wt-*` projects under THIS repo's tree — never the project's main stack, never compose projects living under other directory trees.
   - A registered worktree that predates the isolated-DB change has NO `<project>-wt-*` stack (it rides the shared DB) — that is expected, not an orphan.
 
@@ -76,21 +69,22 @@ Past removes have left residual empty dirs and stray stacks — always sweep, ev
 
 State what was removed (worktree dir, Docker stack, branch) and the orphan-sweep result (orphans found + cleared, or "none"). Keep it to a few lines.
 
-**Never hedge about the merge.** The invocation already asserted the PR is merged, so do NOT append caveats implying otherwise — no "the PR is still open," no "CI is still running," no "the remote branch still lives on GitHub," no "this only removed your local copy." Those read as second-guessing the merge the invocation confirmed. Report only what was torn down and the sweep result, and stop.
+**Never hedge about the merge.** Don't append caveats implying otherwise — no "the PR is still open," "CI is still running," "the remote branch still lives on GitHub," or "this only removed your local copy." Report only what was torn down and the sweep result, and stop.
 
 ### Print the `/execute-plan` command (plan-authoring worktrees only)
 
 When the worktree you just removed was a **plan-authoring worktree** — a plain worktree (no `<project>-wt-<name>` Docker stack) whose name ends in `-plan`, where `/plan-author` wrote one chunk's plan on the `<slug>-plan` branch — print the ready-to-paste `/execute-plan` command as the **last thing** in your report. Print it only; do **not** invoke `/execute-plan` — the user runs it themselves in a fresh session (they always clear context first).
 
-1. **Chunk slug** = the worktree name with the trailing `-plan` stripped (`detail-panel-state-plan` → `detail-panel-state`). If the removed worktree did NOT end in `-plan`, or it had a `<project>-wt-<name>` Docker stack (an implementation worktree, or any other worktree), print nothing extra — skip this step.
-2. **Qualify the ref** the way `/execute-plan` resolves it — glob the merged plan on `main` from `<main>`: `features/*/implementation/{<slug>,[0-9]*-<slug>}.md` and `features/*/plans/*/implementation/{<slug>,[0-9]*-<slug>}.md`. Exactly one match → `<feature>/<chunk-slug>` (flat) or `<feature>/<track>/<chunk-slug>` (tracked). Zero or multiple matches → fall back to the bare `<chunk-slug>`.
+1. **Chunk slug** = the worktree name with the trailing `-plan` stripped (`detail-panel-state-plan` → `detail-panel-state`). If the removed worktree did not end in `-plan`, or it had a `<project>-wt-<name>` Docker stack (an implementation worktree, or any other worktree), print nothing extra — skip this step.
+2. **Qualify the ref BEFORE removing the worktree** — `<main>`'s checkout usually lacks the plan (main is not pulled since the merge), so the worktree is the reliable source. Match `features/<feature>/implementation/{<slug>,<digits>-<slug>}.md` and `features/<feature>/plans/<track>/implementation/{<slug>,<digits>-<slug>}.md` against these sources in order, first hit wins: the worktree branch's diff (`git diff --name-only origin/main...HEAD -- features`), the worktree's files (`git ls-files -co --exclude-standard -- features`), `<main>`'s files, `git ls-tree -r --name-only origin/main -- features`. Also match one-off plans at `fixes/{<slug>,<digits>-<slug>}.md` and `fixes/<dir>/{<slug>,<digits>-<slug>}.md`. A match yields `<feature>/<chunk-slug>` (flat), `<feature>/<track>/<chunk-slug>` (tracked), or the full `fixes/…/<slug>.md` path (one-off). Several matches → print one command per match. **Never print the bare `<chunk-slug>`** — no match anywhere → say no plan file was found and print no command.
 3. **Print the command on its own line** so it copies cleanly:
 
    ```
    /execute-plan <feature>/<chunk-slug>
+   /execute-plan fixes/<slug>.md
    ```
 
 ## Notes
 
-- The removal (worktree + `down -v` + branch delete) is destructive and hard to reverse, but is the explicit purpose of this skill once the user has said the work is merged — no extra confirmation needed beyond a dirty-tree abort.
+- The removal (worktree + `down -v` + branch delete) is destructive and hard to reverse — that's the explicit purpose of this skill once the work is merged.
 - Full worktree docs and the `<project>-wt-<name>` stack model live in the project `CLAUDE.md` (§Git Worktrees / §Database Protection).

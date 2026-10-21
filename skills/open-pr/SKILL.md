@@ -29,7 +29,7 @@ Analyze all changed files and group them by concern. Each commit should be a sin
 **Commit message format**: `type: description` (feat, fix, refactor, test, docs)
 - Keep the first line under 72 characters
 - Add a body paragraph if the change needs explanation
-- NEVER add `Co-Authored-By` lines
+- never add `Co-Authored-By` lines
 
 ### 3. Stage and Commit Each Group
 
@@ -76,10 +76,8 @@ EOF
 - Describes the overall change, not individual commits
 
 **PR body rules**:
-- Summary section: high-level what and why (1-3 bullets)
-- Changes section: specific changes grouped by area
-- Test plan: concrete verification steps
-- NEVER add AI attribution (no "🤖 Generated with…" footers, no Co-Authored-By lines, no Claude/Anthropic mentions). Same rule as commit messages.
+- Match the section shape in the template above.
+- never add AI attribution (no "🤖 Generated with…" footers, no Co-Authored-By lines, no Claude/Anthropic mentions). Same rule as commit messages.
 
 ### 6. Report
 

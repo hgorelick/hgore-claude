@@ -10,21 +10,13 @@ Every discovery stage in the suite — Ground Truth, persona prosecution, the Im
 
 The defects that survive to implementation are claims the plan **omits**. Silence is not falsifiable, so nothing fires. A plan can be internally consistent, lint-clean, brief-conformant, liveness-complete and protection-complete while being wrong about the code it will actually touch — and no amount of re-reading it will say so, because the missing information was never on the page.
 
-The evidence is a repeated round-shape, not a single incident. Three engineering plans in one project reached a converged or near-converged verdict and then climbed again: open blockers `3,5,4,4,8,9,2,2,2,0,1,3,4,8,10` on one; `…,0,1,1,5` on a second; a third shipped with 8 chunks, ended with 20, and reached `CLOSED` at round 17 *after* every chunk plan had already been written. A retro of five confirmed scope-parity failures in the same project found **all five caught by reviewing delivered code and none by plan review**, across seventeen rounds of it.
+The evidence is a repeated round-shape, not a single incident: engineering plans have reached a converged or near-converged verdict and then climbed again, and a retro of confirmed scope-parity failures in the same project found them **all caught by reviewing delivered code and none by plan review**.
 
 Adding rounds finds more of what the existing stages can already see. This stage changes the enumeration source.
 
 ## Validation status
 
-**Validated by hand before encoding** (2026-07-30), on two engineering plans of one feature, 10 chunks, against a plan that had passed 15 review rounds and was lint-clean. Three findings, each one file-read deep, none reachable by re-reading the plan:
-
-- A chunk replaced a shipped writer and silently dropped a timestamp stamp that two live readers keyed off — caught by Universe R.
-- A live pre-campaign writer had been enumerated against one invariant and broke three — caught by Universe C.
-- A dependency the chunk promoted to primary and scaled ~21× had no identity verification at all — caught by Universe D, and **by neither R nor C**, which is why D exists.
-
-That last point is the reason all three universes ship together. An earlier draft of this stage proposed only R and C. D's finding was the most severe of the three and structurally invisible to both: the chunk neither diverges from that dependency nor is called by it — it *adopts* it. Encoding R and C alone would have reproduced the previous countermeasure's failure at one remove — a validated check with a blind spot in a shape it could not see.
-
-Keep that order for future stages: exercise a proposed check by hand on a live artifact **before** encoding it, and record what it misses alongside what it catches. The predecessor countermeasure to this one was encoded unvalidated, and a fifth instance of its own target class then slipped through in a shape it could not see.
+**Validated by hand before encoding**, against a plan that had passed many review rounds and was lint-clean: three findings, each one file-read deep, none reachable by re-reading the plan — one per universe (R, C, D). The Universe D finding was the most severe of the three and invisible to both R and C, which is why all three universes ship together rather than just R and C (why, below, under Universe D).
 
 ## What makes a universe legitimate here
 
@@ -108,11 +100,11 @@ One Agent per selected chunk, `model: "sonnet"` (per `principles.md` § Station 
 > Plan text for this chunk: {chunk_rows_and_referencing_sections}
 >
 > ## Repo access
-> {repo_root}, at HEAD {head_sha}. Read freely. Do NOT edit files. Do NOT run gates or migrations.
+> {repo_root}, at HEAD {head_sha}. Read freely. Do not edit files. Do not run gates or migrations.
 >
 > ## The three questions
 >
-> **R — incumbent divergence.** Grep for the shipped code doing this chunk's job today — by the behavior described (the table written, the API called, the column set), NOT by trusting the plan's file citations. Read it, **including its secondary writes**: cache timestamps, audit rows, provenance columns, cleanups, lock releases. Where the plan's design differs from what that code does, is the difference deliberate and stated? If you find no incumbent, record what you grepped for — an unrecorded `N/A` is indistinguishable from not having looked.
+> **R — incumbent divergence.** Grep for the shipped code doing this chunk's job today — by the behavior described (the table written, the API called, the column set), not by trusting the plan's file citations. Read it, **including its secondary writes**: cache timestamps, audit rows, provenance columns, cleanups, lock releases. Where the plan's design differs from what that code does, is the difference deliberate and stated? If you find no incumbent, record what you grepped for — an unrecorded `N/A` is indistinguishable from not having looked.
 >
 > **C — caller closure.** Grep every existing caller of every symbol, file, table, column, or route this chunk changes — tests, scripts and runtime layers included. For each: does the plan account for it? If the plan already names a caller for one property, check it against **every other invariant the plan asserts** — partial enumeration reads as coverage.
 >
@@ -171,7 +163,7 @@ One Agent per selected chunk, `model: "sonnet"` (per `principles.md` § Station 
 1. **Collect** each chunk's matrix. A chunk agent returning no `enumeration_query` for a universe did not run it — re-spawn that agent once.
 2. **Promote** every GAP to a finding of the round, at the swept severity, through the same critical-pair retraction as persona findings.
 3. **Route** by the standard authority rules. A GAP here is frequently a scope or contract decision rather than an auto-fix — particularly Universe D gaps, where the choice between hardening the dependency, narrowing the population, and disclosing a residual belongs to the director.
-4. **Run the three questions on the fix, too.** When the orchestrator or the director applies a remedy, that remedy is new design against the same codebase — and a fix authored without re-reading the *adjacent* incumbent is how a remedy under-delivers. This is not hypothetical: in this stage's own validation run, the Universe-D finding's first proposed fix wrote off 47% of the affected population by stopping at two corroborating signals, while a third signal sat in an adjacent shipped helper (`checkTitleOverlap`) that a single grep would have surfaced. The director caught it, not the pass. Before emitting a fix that adds a check, a filter, or a fallback: grep for whether the codebase already implements the thing you are about to specify, and prefer importing it to redefining it.
+4. **Run the three questions on the fix, too.** When the orchestrator or the director applies a remedy, that remedy is new design against the same codebase — and a fix authored without re-reading the *adjacent* incumbent is how a remedy under-delivers (the validation run's own Universe-D fix under-covered its population this exact way, missing a corroborating signal that sat in an adjacent shipped helper). Before emitting a fix that adds a check, a filter, or a fallback: grep for whether the codebase already implements the thing you are about to specify, and prefer importing it to redefining it.
 
 ## State recording
 
@@ -186,7 +178,7 @@ repo_reality_sweep:
   per_chunk:
     - chunk: {slug}
       incumbent_files_read: [{path}, ...]
-      incumbent_files_blob_shas: {path: sha}      # carry-forward key — NOT artifact section hashes
+      incumbent_files_blob_shas: {path: sha}      # carry-forward key — not artifact section hashes
       cells_closed: {n}
       cells_gap: {n}
       cells_na: {n}

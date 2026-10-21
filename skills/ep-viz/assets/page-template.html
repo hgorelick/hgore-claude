@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{Feature Name}}</title>
+<meta name="description" content="{{One sentence: the plan, drawn.}}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root { color-scheme: light; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body { margin: 0; }
+img { max-width: 100%; }
+[hidden] { display: none !important; }
+
+/* Tokens. On a project's first run, align these with its design system; on later runs keep what the existing page has. */
+:root {
+  --bg: #F5F5F7;
+  --surface: #FFFFFF;
+  --panel: #ECECF1;
+  --ink: #16151B;
+  --ink-2: #3B3946;
+  --muted: #646172;
+  --line: #DCDAE3;
+  --line-strong: #A9A6B5;
+  --accent: #D4461A;
+  --accent-soft: #FBE5DB;
+  --accent-ink: #9A2F0D;
+  --sel-fill: #FFF4EE;
+  --warn: #B4540A;
+  --warn-soft: #FFF1DF;
+  --c-server: #2C64D8;
+  --c-app: #D4461A;
+  --c-both: #7C45D6;
+  --c-docs: #94650A;
+  --c-tests: #0E8577;
+  --display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --sans: "IBM Plex Sans", "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0C0C0F; --surface: #16161B; --panel: #1C1C22;
+    --ink: #F3F2F6; --ink-2: #D3D1DB; --muted: #9C99A8;
+    --line: #2B2A32; --line-strong: #5B5866;
+    --accent: #FF7A45; --accent-soft: #3A1F15; --accent-ink: #FFB08F; --sel-fill: #2A1A14;
+    --warn: #FFB75C; --warn-soft: #3A2A12;
+    --c-server: #78A6FF; --c-app: #FF7A45; --c-both: #B593FF; --c-docs: #E2B24C; --c-tests: #45CDB9;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0C0C0F; --surface: #16161B; --panel: #1C1C22;
+  --ink: #F3F2F6; --ink-2: #D3D1DB; --muted: #9C99A8;
+  --line: #2B2A32; --line-strong: #5B5866;
+  --accent: #FF7A45; --accent-soft: #3A1F15; --accent-ink: #FFB08F; --sel-fill: #2A1A14;
+  --warn: #FFB75C; --warn-soft: #3A2A12;
+  --c-server: #78A6FF; --c-app: #FF7A45; --c-both: #B593FF; --c-docs: #E2B24C; --c-tests: #45CDB9;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 400 15.5px/1.6 var(--sans); padding-inline: 20px; padding-block: 0 80px; }
+.wrap { max-width: 1080px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(38px, 6vw, 60px); font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: clamp(24px, 3vw, 30px); font-weight: 700; letter-spacing: -0.01em; }
+h3 { font-size: 18px; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+code, .mono { font-family: var(--mono); font-size: 0.86em; }
+code { background: var(--panel); padding: 1px 5px; border-radius: 4px; }
+a { color: var(--accent-ink); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.eyebrow { font: 500 12px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+header.hero { padding-block: 56px 28px; display: grid; gap: 18px; }
+.hero .lede { font-size: 18px; color: var(--ink-2); max-width: 64ch; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 6px; }
+.fact { display: flex; align-items: baseline; gap: 8px; }
+.fact b { font: 700 26px/1 var(--display); font-variant-numeric: tabular-nums; }
+.fact span { color: var(--muted); font-size: 14px; }
+.fact.warn b { color: var(--warn); }
+
+nav.toc { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); margin-inline: -20px; padding-inline: 20px; }
+nav.toc ul { max-width: 1080px; margin: 0 auto; padding: 10px 0; list-style: none; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+nav.toc a { display: block; white-space: nowrap; text-decoration: none; color: var(--ink-2); font-size: 13.5px; padding: 5px 11px; border-radius: 999px; }
+nav.toc a:hover { background: var(--panel); color: var(--ink); }
+
+section { padding-block: 56px 8px; display: grid; gap: 18px; scroll-margin-top: 56px; }
+section > .intro { color: var(--ink-2); }
+figure { margin: 0; display: grid; gap: 10px; }
+figcaption { color: var(--muted); font-size: 14px; max-width: 72ch; }
+.scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.diagram { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.diagram svg { display: block; width: 100%; height: auto; }
+
+/* Shared diagram vocabulary. Every hand-drawn SVG uses these and nothing else. */
+svg text { font-family: var(--sans); }
+.s-t { fill: var(--ink); font-size: 13px; font-weight: 600; }
+.s-s { fill: var(--muted); font-size: 11px; }
+.s-m { fill: var(--muted); font-size: 10.5px; font-family: var(--mono); }
+.s-l { fill: var(--ink-2); font-size: 11.5px; }
+.s-la { fill: var(--accent-ink); font-size: 11.5px; font-weight: 500; }
+.s-h { fill: var(--muted); font-size: 11px; font-family: var(--mono); letter-spacing: 0.08em; }
+.b-new { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+.b-chg { fill: var(--surface); stroke: var(--ink-2); stroke-width: 1.3; }
+.b-grp { fill: none; stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 5 4; }
+.b-rgn { fill: var(--panel); stroke: none; }
+.b-pill { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1; }
+.b-flag { stroke: var(--warn) !important; stroke-width: 2.4 !important; stroke-dasharray: 3 3; }
+.ln { stroke: var(--ink-2); stroke-width: 1.4; fill: none; }
+.ln-a { stroke: var(--accent); stroke-width: 1.6; fill: none; }
+.ln-d { stroke: var(--muted); stroke-width: 1.3; fill: none; stroke-dasharray: 5 4; }
+.ah { fill: var(--ink-2); } .ah-a { fill: var(--accent); } .ah-m { fill: var(--muted); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13.5px; color: var(--ink-2); }
+.legend i { display: inline-block; width: 16px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 7px; }
+.lg-new { background: var(--accent-soft); border: 1.5px solid var(--accent); }
+.lg-chg { background: var(--surface); border: 1.3px solid var(--ink-2); }
+.lg-flag { background: var(--warn-soft); border: 2px dashed var(--warn); }
+
+/* The disagreement marker, in place and as a card. */
+.flag { display: inline-block; font: 500 11px/1 var(--mono); letter-spacing: .04em; text-transform: uppercase; padding: 4px 7px; border-radius: 5px; background: var(--warn-soft); color: var(--warn); border: 1px dashed var(--warn); white-space: nowrap; vertical-align: 1px; margin-left: 6px; }
+.conflicts { display: grid; gap: 14px; }
+.conflict { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 12px; padding: 18px 20px; display: grid; gap: 8px; }
+.conflict h3 { font-size: 16.5px; }
+.conflict dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; font-size: 14.5px; }
+.conflict dt { font: 500 11.5px/1.6 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.conflict dd { margin: 0; color: var(--ink-2); }
+.conflict .src { font: 400 12.5px/1.5 var(--mono); color: var(--muted); }
+.agree { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; color: var(--ink-2); font-size: 14.5px; }
+
+/* Two-column compare and lanes */
+.pair, .cols2, .rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.cols2 { gap: 28px; }
+.lane, .rule, .detail { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; display: grid; gap: 12px; align-content: start; }
+.lane h3 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.lane ol { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
+.lane li::marker { color: var(--muted); font-family: var(--mono); font-size: 13px; }
+.lane .end { font-size: 14px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; }
+.chip { display: inline-block; font: 500 11.5px/1 var(--mono); padding: 4px 7px; border-radius: 5px; background: var(--panel); color: var(--ink-2); white-space: nowrap; }
+.chip.accent { background: var(--accent-soft); color: var(--accent-ink); }
+
+/* Side-by-side table */
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+thead th { font: 500 12px/1.2 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+tbody th { font-weight: 600; color: var(--ink); width: 26%; }
+td.diff { color: var(--accent-ink); font-weight: 500; }
+.tablebox { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; }
+.tablebox table { min-width: 560px; }
+.tablebox tr:last-child > * { border-bottom: none; }
+
+/* Build order */
+.build { display: grid; gap: 16px; }
+.dag .node { cursor: pointer; }
+.dag .node rect { fill: var(--surface); stroke: var(--layer); stroke-width: 1.5; transition: fill .15s; }
+.dag .node:hover rect { fill: var(--sel-fill); }
+.dag .node.sel rect { fill: var(--sel-fill); stroke-width: 3; }
+.dag .node.ext rect { stroke-dasharray: 5 4; stroke: var(--muted); fill: var(--bg); }
+.dag .node.dim { opacity: 0.32; }
+.dag .node:focus { outline: none; }
+.dag .node:focus-visible rect { stroke: var(--accent); stroke-width: 3; }
+.dag .nt { fill: var(--ink); font-size: 13px; font-weight: 600; }
+.dag .ns { fill: var(--muted); font-size: 10px; font-family: var(--mono); }
+.dag .nl { font-size: 9.5px; font-family: var(--mono); letter-spacing: 0.06em; fill: var(--layer); }
+.dag .edge { stroke: var(--line-strong); stroke-width: 1.2; fill: none; stroke-linejoin: round; opacity: 0.55; }
+.dag .edge.hot { stroke: var(--accent); stroke-width: 2.4; opacity: 1; }
+.dag .edge.ext { stroke-dasharray: 4 4; }
+.dag .wave { fill: var(--muted); font-size: 11px; font-family: var(--mono); letter-spacing: 0.08em; }
+.dag .ah { fill: var(--line-strong); }
+.dag .ah-hot { fill: var(--accent); }
+.layers { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; color: var(--ink-2); }
+.layers span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; background: var(--dot); vertical-align: 0; }
+.detail { padding: 20px 22px; gap: 14px; }
+.detail .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.detail .layer-tag { font: 500 11.5px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--layer); }
+.detail .what { font-size: 16px; color: var(--ink-2); max-width: 70ch; }
+.detail .rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 24px; }
+.detail dt { font: 500 11.5px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.detail dd { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.detail button.chip { border: none; cursor: pointer; font: 500 11.5px/1 var(--mono); }
+.detail button.chip:hover { background: var(--accent-soft); color: var(--accent-ink); }
+.detail .none { color: var(--muted); font-size: 14px; }
+.detail .note { font-size: 14px; color: var(--accent-ink); }
+
+/* Goal matrix */
+.mx .rowlbl { fill: var(--ink-2); font-size: 13px; }
+.mx .collbl { fill: var(--muted); font-size: 11.5px; cursor: pointer; }
+.mx .collbl.sel { fill: var(--accent-ink); font-weight: 600; }
+.mx .grid { stroke: var(--line); stroke-width: 1; }
+.mx .colband { fill: var(--sel-fill); }
+.mx .dot { stroke-width: 0; }
+.mx .ring { fill: none; stroke-width: 1.6; }
+
+/* Rules, shipping, lists */
+.rule p { font-size: 14.5px; color: var(--ink-2); }
+.rule .breaks { font-size: 13.5px; color: var(--muted); }
+.rule .breaks b { color: var(--ink-2); font-weight: 600; }
+.rule .owner { font: 400 12px/1.4 var(--mono); color: var(--muted); }
+.steps { display: grid; gap: 0; border-left: 2px solid var(--line); margin-left: 6px; }
+.step { position: relative; padding: 0 0 22px 24px; display: grid; gap: 4px; }
+.step::before { content: ""; position: absolute; left: -7px; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--bg); border: 2px solid var(--line-strong); }
+.step.warn::before { border-color: var(--accent); background: var(--accent-soft); }
+.step h3 { font-size: 16.5px; }
+.step p { font-size: 14.5px; color: var(--ink-2); }
+ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 10px; font-size: 14.5px; color: var(--ink-2); }
+ul.plain li::marker { color: var(--line-strong); }
+footer { padding-top: 56px; color: var(--muted); font-size: 13px; }
+
+@media (max-width: 640px) {
+  body { font-size: 15px; }
+  .diagram { padding: 10px; }
+  .scroll-x svg { min-width: 760px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="hero">
+    <div class="eyebrow">Engineering plan · {{issue and PR from the plan header, or the plan's Status line}}</div>
+    <h1>{{Feature Name}}</h1>
+    <p class="lede">{{Three or four sentences from the brief's Solution and the plan's Architecture summary: what a user gets, how it is built, and what this page shows.}}</p>
+    <div class="facts" id="facts">
+      <div class="fact"><b>{{n}}</b><span>brief Goals</span></div>
+      <div class="fact"><b>{{n}}</b><span>chunks, one PR each</span></div>
+      <div class="fact"><b>{{n}}</b><span>build waves</span></div>
+      <div class="fact"><b>{{n}}</b><span>database migrations</span></div>
+      <div class="fact"><b>{{n}}</b><span>feature flags</span></div>
+      <div class="fact warn" id="fact-conflicts" hidden><b id="fact-conflicts-n">0</b><span>places the plan and the app disagree</span></div>
+    </div>
+  </header>
+</div>
+
+<nav class="toc" aria-label="Sections">
+  <ul>
+    <!-- One link per section that ships. Drop the links for sections you drop. -->
+    <li><a href="#journey">What users see</a></li>
+    <li><a href="#how">How it works</a></li>
+    <li><a href="#conflicts">Plan vs app today</a></li>
+    <li><a href="#build">Build order</a></li>
+    <li><a href="#coverage">Goal coverage</a></li>
+    <li><a href="#rules">Rules tests enforce</a></li>
+    <li><a href="#ship">Shipping it</a></li>
+    <li><a href="#tradeoffs">Tradeoffs</a></li>
+  </ul>
+</nav>
+
+<main class="wrap">
+
+<!-- WHEN the plan adds or changes a screen, tab, control, or landing. Hand-drawn SVG per recipe § Drawing. -->
+<section id="journey">
+  <div class="eyebrow">What a user sees</div>
+  <h2>{{The journey in one line, as a user would say it}}</h2>
+  <p class="intro">{{Where it starts, what every step offers, where it ends. From the brief's User-facing changes.}}</p>
+  <figure>
+    <div class="diagram scroll-x">
+      <svg viewBox="0 0 1136 196" role="img" aria-label="{{The whole journey in one sentence.}}">
+        <!-- Boxes: b-chg for screens that exist today, b-new for steps the plan adds, b-flag added on a box with a disagree row. -->
+      </svg>
+    </div>
+    <div class="legend">
+      <span><i class="lg-new"></i>New in this plan</span>
+      <span><i class="lg-chg"></i>Exists today</span>
+      <span><i class="lg-flag"></i>Plan and app disagree here</span>
+    </div>
+    <figcaption>{{The one thing the picture cannot say: an exception, a case left out, where a word comes from.}}</figcaption>
+  </figure>
+</section>
+
+<!-- WHEN the plan touches two or more of app, server, database, external service. -->
+<section id="how">
+  <div class="eyebrow">How it works</div>
+  <h2>{{The mechanism in one line}}</h2>
+  <p class="intro">{{Who decides what, and where the state lives. From the Architecture summary.}}</p>
+  <figure>
+    <div class="diagram scroll-x">
+      <svg viewBox="0 0 1000 590" role="img" aria-label="{{Every box and arrow in one sentence.}}">
+        <!-- One b-rgn region per layer (app, server, database, external). Boxes b-new or b-chg. Accent arrows for the one transition that matters. -->
+      </svg>
+    </div>
+    <div class="legend">
+      <span><i class="lg-new"></i>New</span>
+      <span><i class="lg-chg"></i>Existing, changed</span>
+      <span style="color: var(--accent-ink)">{{What the accent arrows mean}}</span>
+    </div>
+    <figcaption>{{What gets deleted, what stays untouched, or the one invariant the picture leans on.}}</figcaption>
+  </figure>
+</section>
+
+<!-- WHEN the plan has a lifecycle or state table: a state diagram here, drawn like the journey. -->
+<!-- WHEN the plan adds a mode to or changes an existing screen or call: a side-by-side table here.
+     Column one is what the code does today (every cell cites a file in the ledger), column two is the plan.
+     Mark a plan cell with td.diff, and append <span class="flag">differs from the app today</span> to any cell with a disagree row. -->
+<!-- WHEN the plan has two or more ways a flow ends: a .pair of .lane cards, one ordered list each, ending with .end. -->
+<!-- WHEN the plan describes a branching server procedure or multi-write transaction: a hand-drawn flow SVG inside .cols2 beside a .lane of "what changes around it". -->
+
+<!-- ALWAYS. Rendered from CONFLICTS. With none, it renders one .agree line; keep the section so the director sees the check ran. -->
+<section id="conflicts">
+  <div class="eyebrow">Plan vs app today</div>
+  <h2 id="conflicts-h">Where the plan's picture of the app differs from the code</h2>
+  <p class="intro">Each card is a place where the plan describes the app as it is today, and the code says otherwise, or where the plan leans on a screen, control, or call that does not exist yet. The page draws the plan's version and marks the spot. Deciding which side is right is yours.</p>
+  <div class="conflicts" id="conflict-cards"></div>
+</section>
+
+<!-- ALWAYS. Rendered from CHUNKS, GOALS, LAYERS. -->
+<section id="build">
+  <div class="eyebrow">Build order</div>
+  <h2 id="build-h">{{N chunks in M waves}}</h2>
+  <p class="intro">Each chunk is one PR. A chunk can start as soon as the chunks it waits on have merged, so the chunks in the first wave can go in parallel. Pick a chunk to see what it does and what it unblocks.</p>
+  <div class="layers" id="layers"></div>
+  <div class="build">
+    <figure>
+      <div class="diagram scroll-x"><svg class="dag" id="dag" role="group" aria-label="Chunk dependency graph by wave"></svg></div>
+      <figcaption>Lines show what each chunk waits on. A wait already implied by a longer line is not drawn. A dashed box is work planned in another feature.</figcaption>
+    </figure>
+    <div class="detail" id="detail" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- ALWAYS. Rendered from GOALS × CHUNKS. -->
+<section id="coverage">
+  <div class="eyebrow">Goal coverage</div>
+  <h2>Every Goal has a chunk that builds it</h2>
+  <p class="intro">Filled dots mark the chunks that build part of a Goal. Rings mark the chunk that proves them all. {{One line on the plan's scope-check result, with its date, when the plan or decisions record one.}} Pick a column to select that chunk above.</p>
+  <figure>
+    <div class="diagram scroll-x"><svg class="mx" id="matrix" role="img" aria-label="Matrix of Goals against chunks"></svg></div>
+  </figure>
+</section>
+
+<!-- ALWAYS. One .rule card per plan Invariant. -->
+<section id="rules">
+  <div class="eyebrow">Rules the tests enforce</div>
+  <h2>{{N}} things that must stay true</h2>
+  <p class="intro">Each rule has a test that fails the moment it breaks. These are the guarantees future changes can't quietly undo.</p>
+  <div class="rules">
+    <div class="rule">
+      <h3>{{Invariant, as a short title}}</h3>
+      <p>{{The rule in one line.}}</p>
+      <p class="breaks"><b>Fails if</b> {{the falsifier, in one line}}.</p>
+      <div class="owner">{{enforcing chunk slug}}</div>
+    </div>
+  </div>
+</section>
+
+<!-- ALWAYS. From the Rollout plan and Manual gates, in apply order. step.warn on the migration. -->
+<section id="ship">
+  <div class="eyebrow">Shipping it</div>
+  <h2>{{Flag or no flag, in one line}}</h2>
+  <p class="intro">{{How it reaches users, from the Rollout plan.}}</p>
+  <div class="steps">
+    <div class="step warn">
+      <h3>{{Migration first}}</h3>
+      <p>{{What it adds, where it runs, and what breaks if code runs ahead of it.}}</p>
+    </div>
+    <div class="step">
+      <h3>{{After chunk X merges}}</h3>
+      <p>{{What staging shows at that point.}}</p>
+    </div>
+    <div class="step">
+      <h3>If something goes wrong</h3>
+      <p>{{The rollback story.}}</p>
+    </div>
+  </div>
+</section>
+
+<!-- ALWAYS. Risks and residual risks → Accepted. Out of scope → Not building. -->
+<section id="tradeoffs">
+  <div class="eyebrow">Tradeoffs and scope</div>
+  <h2>What we accepted, and what we're not building</h2>
+  <div class="cols2">
+    <div class="lane">
+      <h3>Accepted</h3>
+      <ul class="plain">
+        <li>{{One risk, in the director's words, with the consequence.}}</li>
+      </ul>
+    </div>
+    <div class="lane">
+      <h3>Not building</h3>
+      <ul class="plain">
+        <li>{{One scope item, with its issue number when deferred.}}</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer>Drawn from <code>{{plan path}}</code>, <code>brief.md</code>, and <code>decisions.md</code>, and the app's code, as of {{date}}.</footer>
+</main>
+
+<script>
+(function () {
+  // ---- Data. Fill from the plan; see recipe § Template data. ----
+  const LAYERS = {
+    server: { label: "Server", color: "var(--c-server)" },
+    both:   { label: "Server + app", color: "var(--c-both)" },
+    app:    { label: "App", color: "var(--c-app)" },
+    docs:   { label: "Spec", color: "var(--c-docs)" },
+    tests:  { label: "Tests", color: "var(--c-tests)" }
+  };
+  const GOALS = [
+    // { id: "once", short: "Once, skippable", text: "Every new account gets onboarding exactly once, and can leave it at any point." }
+  ];
+  const CHUNKS = [
+    // { slug: "chunk-slug", name: "Chunk name", layer: "server", deps: [], goals: ["once"], what: "Two or three plain sentences.", note: "Runs the migration" }
+    // { slug: "other-feature", name: "Other feature's chunk", layer: "app", deps: [], goals: [], external: "other-feature", wave: 3, what: "..." }
+    // { slug: "feature-acceptance", name: "Acceptance suite", layer: "tests", deps: [/* every chunk */], goals: [], verifies: true, what: "..." }
+  ];
+  const CONFLICTS = [
+    // { where: "Guided search, tapping a result", plan: "The plan sends every tapped result straight into ranking (§ Architecture summary).", app: "Today a tap opens the item's detail page.", source: "app/(tabs)/search/index.tsx", chunks: ["rankable-search-mode"] }
+  ];
+
+  // ---- Derived structure. No edits needed below. ----
+  const BY = Object.fromEntries(CHUNKS.map(c => [c.slug, c]));
+  const REAL = CHUNKS.filter(c => !c.external);
+  const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+  const known = c => c.deps.filter(d => BY[d]);
+
+  const waveOf = {};
+  function wave(slug, trail) {
+    if (waveOf[slug] != null) return waveOf[slug];
+    trail = trail || new Set();
+    if (trail.has(slug)) throw new Error("dependency cycle at " + slug);
+    trail.add(slug);
+    const c = BY[slug];
+    const w = c.wave != null ? c.wave : (known(c).length ? 1 + Math.max(...known(c).map(d => wave(d, trail))) : 0);
+    trail.delete(slug);
+    waveOf[slug] = w;
+    return w;
+  }
+  CHUNKS.forEach(c => { c.col = wave(c.slug); });
+  const perWave = {};
+  CHUNKS.forEach(c => { if (c.row == null) { c.row = perWave[c.col] || 0; } perWave[c.col] = Math.max(perWave[c.col] || 0, c.row + 1); });
+  const WAVES = Math.max(...CHUNKS.map(c => c.col)) + 1;
+  const ROWS = Math.max(...Object.values(perWave));
+
+  const ancCache = {};
+  function ancestors(slug) {
+    if (ancCache[slug]) return ancCache[slug];
+    const s = new Set();
+    known(BY[slug]).forEach(d => { s.add(d); ancestors(d).forEach(a => s.add(a)); });
+    ancCache[slug] = s;
+    return s;
+  }
+  // Transitive reduction: an edge implied by a longer path is noise on the picture.
+  function edgeList() {
+    const out = [];
+    CHUNKS.forEach(t => {
+      const deps = known(t);
+      deps.forEach(d => {
+        const implied = deps.some(o => o !== d && ancestors(o).has(d));
+        if (!implied) out.push({ from: d, to: t.slug });
+      });
+    });
+    return out;
+  }
+
+  const W = 168, H = 56, PITCH = 200, RPITCH = 84, TOP = 64, LEFT = 16, GUT = PITCH - W;
+  const nx = c => LEFT + c.col * PITCH;
+  const ny = c => TOP + c.row * RPITCH;
+  const cy = c => ny(c) + H / 2;
+  const VBW = LEFT + WAVES * PITCH - GUT + 16, VBH = TOP + ROWS * RPITCH - (RPITCH - H) + 16;
+  let selected = CHUNKS.length ? CHUNKS[0].slug : null;
+
+  function color(c) { return c.external ? "var(--muted)" : LAYERS[c.layer].color; }
+
+  function routeEdge(e, i) {
+    const s = BY[e.from], t = BY[e.to];
+    const off = ((i % 5) - 2) * 3;
+    const x1 = nx(s) + W, y1 = cy(s), x2 = nx(t) - 2, y2 = cy(t) + off * 0.6;
+    if (t.col === s.col + 1) {
+      const gx = x1 + GUT / 2 + off;
+      return `M${x1},${y1} H${gx} V${y2} H${x2}`;
+    }
+    const lane = ny(t) - (RPITCH - H) / 2 + off;
+    const gx1 = x1 + GUT / 2 + off;
+    const gx2 = nx(t) - GUT / 2 + off;
+    return `M${x1},${y1} H${gx1} V${lane} H${gx2} V${y2} H${x2}`;
+  }
+
+  function renderDag() {
+    const svg = document.getElementById("dag");
+    svg.setAttribute("viewBox", `0 0 ${VBW} ${VBH}`);
+    let html = `<defs>
+      <marker id="d-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+      <marker id="d-ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah-hot"/></marker>
+    </defs>`;
+    for (let w = 0; w < WAVES; w++) html += `<text class="wave" x="${LEFT + w * PITCH}" y="30">WAVE ${w + 1}</text>`;
+    edgeList().forEach((e, i) => {
+      const ext = BY[e.from].external ? " ext" : "";
+      html += `<path class="edge${ext}" data-from="${e.from}" data-to="${e.to}" d="${routeEdge(e, i)}" marker-end="url(#d-ah)"/>`;
+    });
+    CHUNKS.forEach(c => {
+      const sub = c.verifies ? `after all ${REAL.length - 1} chunks` : c.slug;
+      const lbl = c.external ? "OTHER FEATURE" : LAYERS[c.layer].label.toUpperCase();
+      html += `<g class="node${c.external ? " ext" : ""}" data-slug="${c.slug}" tabindex="0" role="button" aria-label="${esc(c.name)}" style="--layer:${color(c)}">
+        <rect x="${nx(c)}" y="${ny(c)}" width="${W}" height="${H}" rx="8"/>
+        <text class="nl" x="${nx(c) + 12}" y="${ny(c) + 16}">${esc(lbl)}</text>
+        <text class="nt" x="${nx(c) + 12}" y="${ny(c) + 33}">${esc(c.name)}</text>
+        <text class="ns" x="${nx(c) + 12}" y="${ny(c) + 48}">${esc(sub)}</text>
+      </g>`;
+    });
+    svg.innerHTML = html;
+    svg.querySelectorAll(".node").forEach(g => {
+      const pick = () => select(g.dataset.slug);
+      g.addEventListener("click", pick);
+      g.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pick(); } });
+    });
+  }
+
+  function unlocks(slug) { return REAL.filter(c => c.deps.includes(slug)).map(c => c.slug); }
+
+  function chipList(slugs, empty) {
+    if (!slugs.length) return `<span class="none">${empty}</span>`;
+    return slugs.map(s => BY[s]
+      ? `<button type="button" class="chip" data-go="${s}">${esc(BY[s].name)}</button>`
+      : `<span class="chip">${esc(s)}</span>`).join("");
+  }
+
+  function renderDetail() {
+    const c = BY[selected];
+    const el = document.getElementById("detail");
+    el.style.setProperty("--layer", color(c));
+    const goals = c.verifies
+      ? GOALS.map(g => `<span class="chip">${esc(g.short)}</span>`).join("")
+      : (c.goals.length ? c.goals.map(id => `<span class="chip accent">${esc(GOALS.find(g => g.id === id).short)}</span>`).join("") : `<span class="none">None directly</span>`);
+    const deps = c.verifies ? `<span class="none">Every other chunk</span>`
+      : c.external ? `<span class="none">Planned in ${esc(c.external)}</span>`
+      : chipList(c.deps, "Nothing. Can start now.");
+    el.innerHTML = `
+      <div class="top">
+        <span class="layer-tag">${c.external ? "Other feature" : esc(LAYERS[c.layer].label)}</span>
+        <h3>${esc(c.name)}</h3>
+        <span class="mono" style="color:var(--muted)">${esc(c.slug)}</span>
+      </div>
+      <p class="what">${esc(c.what)}</p>
+      ${c.note ? `<p class="note">${esc(c.note)}</p>` : ""}
+      <dl class="rows">
+        <div><dt>${c.verifies ? "Proves" : "Builds toward"}</dt><dd>${c.external ? `<span class="none">Not this plan's Goals</span>` : goals}</dd></div>
+        <div><dt>Waits on</dt><dd>${deps}</dd></div>
+        <div><dt>Unblocks</dt><dd>${chipList(unlocks(c.slug), "Nothing. It's last.")}</dd></div>
+      </dl>`;
+    el.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => select(b.dataset.go)));
+  }
+
+  function paintDag() {
+    const svg = document.getElementById("dag");
+    const c = BY[selected];
+    const related = new Set([selected, ...c.deps, ...unlocks(selected)]);
+    if (c.verifies) REAL.forEach(x => related.add(x.slug));
+    svg.querySelectorAll(".node").forEach(g => {
+      g.classList.toggle("sel", g.dataset.slug === selected);
+      g.classList.toggle("dim", !related.has(g.dataset.slug));
+    });
+    svg.querySelectorAll(".edge").forEach(p => {
+      const hot = p.dataset.from === selected || p.dataset.to === selected;
+      p.classList.toggle("hot", hot);
+      p.setAttribute("marker-end", hot ? "url(#d-ahh)" : "url(#d-ah)");
+      if (hot) p.parentNode.appendChild(p);
+    });
+    svg.querySelectorAll(".node").forEach(g => g.parentNode.appendChild(g));
+  }
+
+  const MX = { labelW: 200, cell: 46, headH: 128, rowH: 38 };
+  function renderMatrix() {
+    const svg = document.getElementById("matrix");
+    const w = MX.labelW + REAL.length * MX.cell + 96, h = MX.headH + GOALS.length * MX.rowH + 12;
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    let html = "";
+    REAL.forEach((c, i) => {
+      const x = MX.labelW + i * MX.cell;
+      html += `<rect class="colband" data-col="${c.slug}" x="${x + 3}" y="${MX.headH - 6}" width="${MX.cell - 6}" height="${GOALS.length * MX.rowH + 8}" rx="6" opacity="0"/>`;
+      html += `<text class="collbl" data-col="${c.slug}" transform="translate(${x + MX.cell / 2 + 4},${MX.headH - 12}) rotate(-50)">${esc(c.name)}</text>`;
+    });
+    GOALS.forEach((g, r) => {
+      const y = MX.headH + r * MX.rowH;
+      html += `<line class="grid" x1="0" x2="${w - 12}" y1="${y}" y2="${y}"/>`;
+      html += `<text class="rowlbl" x="0" y="${y + MX.rowH / 2 + 4}"><title>${esc(g.text)}</title>${esc(g.short)}</text>`;
+      REAL.forEach((c, i) => {
+        const x = MX.labelW + i * MX.cell + MX.cell / 2, yy = y + MX.rowH / 2;
+        if (c.verifies) html += `<circle class="ring" cx="${x}" cy="${yy}" r="7" style="stroke:${color(c)}"><title>${esc(c.name)} proves: ${esc(g.short)}</title></circle>`;
+        else if (c.goals.includes(g.id)) html += `<circle class="dot" cx="${x}" cy="${yy}" r="7" style="fill:${color(c)}"><title>${esc(c.name)} builds: ${esc(g.short)}</title></circle>`;
+      });
+    });
+    const yEnd = MX.headH + GOALS.length * MX.rowH;
+    html += `<line class="grid" x1="0" x2="${w - 12}" y1="${yEnd}" y2="${yEnd}"/>`;
+    svg.innerHTML = html;
+    svg.querySelectorAll(".collbl").forEach(t => t.addEventListener("click", () => {
+      select(t.dataset.col);
+      document.getElementById("build").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }));
+  }
+  function paintMatrix() {
+    const svg = document.getElementById("matrix");
+    svg.querySelectorAll(".colband").forEach(r => r.setAttribute("opacity", r.dataset.col === selected ? "1" : "0"));
+    svg.querySelectorAll(".collbl").forEach(t => t.classList.toggle("sel", t.dataset.col === selected));
+  }
+
+  function renderConflicts() {
+    const el = document.getElementById("conflict-cards");
+    const fact = document.getElementById("fact-conflicts");
+    if (!CONFLICTS.length) {
+      el.innerHTML = `<p class="agree">The plan and the app agree everywhere this page checked.</p>`;
+      document.getElementById("conflicts-h").textContent = "The plan's picture of the app matches the code";
+      return;
+    }
+    fact.hidden = false;
+    document.getElementById("fact-conflicts-n").textContent = String(CONFLICTS.length);
+    el.innerHTML = CONFLICTS.map(k => `
+      <div class="conflict">
+        <h3>${esc(k.where)}</h3>
+        <dl>
+          <dt>Plan says</dt><dd>${esc(k.plan)}</dd>
+          <dt>App today</dt><dd>${esc(k.app)} <span class="src">${esc(k.source)}</span></dd>
+          <dt>Lands in</dt><dd>${(k.chunks || []).map(s => BY[s] ? `<button type="button" class="chip" data-go="${s}">${esc(BY[s].name)}</button>` : `<span class="chip">${esc(s)}</span>`).join(" ") || `<span class="none">No chunk yet</span>`}</dd>
+        </dl>
+      </div>`).join("");
+    el.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => {
+      select(b.dataset.go);
+      document.getElementById("build").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }));
+  }
+
+  function select(slug) {
+    if (!BY[slug]) return;
+    selected = slug;
+    renderDetail();
+    paintDag();
+    paintMatrix();
+  }
+
+  document.getElementById("layers").innerHTML =
+    Object.values(LAYERS).map(l => `<span style="--dot:${l.color}">${esc(l.label)}</span>`).join("");
+
+  renderConflicts();
+  if (CHUNKS.length) {
+    renderDag();
+    renderMatrix();
+    select(selected);
+  }
+})();
+</script>
+</body>
+</html>

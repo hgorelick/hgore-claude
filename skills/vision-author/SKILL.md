@@ -1,6 +1,6 @@
 ---
 name: vision-author
-description: Writes or rewrites `vision.md`'s spec map — the decomposition of vision into per-system specs, which is required format of `vision.md` rather than a separate artifact — applying ground-truth verification and self-prosecution at write time rather than review time. Section-bounded by default. Run once per cycle, then `/vision-review`. Sister to `/spec-author`, `/brief-author`, `/engineering-plan-author`.
+description: Writes or rewrites `vision.md`'s spec map — the decomposition of vision into per-system specs, which is required format of `vision.md` rather than a separate artifact — applying ground-truth verification and an imagined-spec-author dry run at write time rather than review time. Section-bounded by default. Run once per cycle, then `/vision-review`. Sister to `/spec-author`, `/brief-author`, `/engineering-plan-author`.
 user-invocable: true
 ---
 
@@ -8,9 +8,9 @@ user-invocable: true
 
 Produces or rewrites the spec map in a project's `vision.md` with the same prosecution rigor `/vision-review` applies, but front-loaded at write time.
 
-Vision is the **root** of the artifact lifecycle in a project that decomposes into per-system specs: every spec, brief, engineering plan, chunk plan, and line of code descends from it. A map that leaves a mechanism unowned, draws a seam nobody can apply to the next rule, or claims a spec owns a surface that spec does not define will cascade through *every* spec, and the downstream review machinery repairs the descendants, never vision itself. This skill makes the decomposition the cleanest thing in the document.
+Vision is the **root** of the artifact lifecycle in a project that decomposes into per-system specs: every spec, brief, engineering plan, chunk plan, and line of code descends from it. A map defect cascades through every spec below it, so this skill makes the decomposition the cleanest thing in the document.
 
-The canonical vision shape, the map's entry shape, the drafting rules, the claim emphasis, and the persona set live in `~/.claude/skills/_vision-common/vision-format.md` — read it before drafting. The decomposition machinery this layer shares with `/spec-author` — split-line predicates, the coverage-map contract, the truth-versus-state split, the imagined-downstream-author dry run, and the director-arbitration format — lives in `~/.claude/skills/_decompose-common/decomposition-principles.md`, read through its **Vision layer** column. Neither is duplicated here.
+The canonical vision shape, the map's entry shape, the drafting rules, the claim emphasis, and the reviewer's persona set live in `~/.claude/skills/_vision-common/vision-format.md` — read it before drafting. The decomposition machinery this layer shares with `/spec-author` — split-line predicates, the coverage-map contract, the truth-versus-state split, the imagined-downstream-author dry run, and the director-arbitration format — lives in `~/.claude/skills/_decompose-common/decomposition-principles.md`, read through its **Vision layer** column. Neither is duplicated here.
 
 ## Compatibility gate (runs first, before anything else)
 
@@ -28,7 +28,7 @@ There is nothing to decompose: a project with a single root `spec.md` already ha
 
 - `$ARGUMENTS` (optional):
   - `<spec-slug>` — scope the run to deepening one map entry. This is the pass run immediately before authoring that spec, when the entry has to go from a paragraph to something `/spec-author <slug>` can start from. The rest of the map is a carry-forward constraint and is not re-cut.
-  - `--draft` — quick-exploration mode; skip the Ground-truth audit and Self-prosecution, downgrade the Shape gate and the Plan-lint gate to reporting runs, and emit a sidecar marked `authoring_mode: "draft"` (unhardened by choice; `/vision-review` warns rather than refuses).
+  - `--draft` — quick-exploration mode; skip the Ground-truth audit and the Imagined-spec-author dry run, downgrade the Shape gate and the Plan-lint gate to reporting runs, and emit a sidecar marked `authoring_mode: "draft"` (unhardened by choice; `/vision-review` warns rather than refuses).
 
 **The author runs once per cycle.** It produces the draft; the next step is `/vision-review`, and the session agent then applies its findings — plus your blocker resolutions — directly to `vision.md`. The author is not re-invoked to apply changes. There is no `--rewrite` flag.
 
@@ -36,7 +36,7 @@ There is nothing to decompose: a project with a single root `spec.md` already ha
 
 **The spec map is the section this skill owns unconditionally.** Every other section of `vision.md` it touches only when the run's trigger implicates that section, and it touches only the passage implicated.
 
-Vision is the most hand-shaped document in the repo. A wholesale re-author on every invocation would flatten the director's own prose to clear a map defect, and the format cannot describe what would be lost. So the default is narrow by construction:
+Vision is the most hand-shaped document in the repo. A wholesale re-author on every invocation would flatten the director's own prose, so the default is narrow by construction:
 
 | Scope | Reached by | What may be edited |
 |---|---|---|
@@ -74,7 +74,7 @@ Compatibility gate (deterministic; runs first)
   └─ vision.md at repo root? no → decline in one line and stop
 
 State load (deterministic; ~5 seconds)
-  ├─ mkdir -p ~/.claude/cache/author-state (Write does NOT auto-create parents)
+  ├─ mkdir -p ~/.claude/cache/author-state (Write does not auto-create parents)
   ├─ Derive <project> from git toplevel (or cwd) basename
   ├─ Read sidecar at ~/.claude/cache/author-state/<project>__vision.json (if exists)
   ├─ Read review state at ~/.claude/cache/review-state/<project>__vision.json (warm carry-forward)
@@ -90,8 +90,7 @@ Source ingest (deterministic; ~60 seconds)
   ├─ Read specs/README.md (the roster — state, on-loan surface, hoist lists, parked items)
   ├─ Read every shipped specs/<slug>/spec.md and its specs/<slug>/decisions.md
   ├─ Read specs/decisions.md (the boundary-arbitration log)
-  ├─ Read personas/README.md (which domain perspective owns which question)
-  └─ NEVER handoffs/
+  └─ never handoffs/
 
 Seam survey (LLM judgment; main thread)
   ├─ Enumerate candidate owners from three sources, each also a coverage obligation:
@@ -101,14 +100,14 @@ Seam survey (LLM judgment; main thread)
 
 Seam alignment (per _decompose-common § Director arbitration)
   ├─ Skip — and record the skip — where Active `Status: bound` entries already cover every seam
-  ├─ Cluster contested seams that share one answer into a single AskUserQuestion
+  ├─ Cluster contested seams that share one answer into a single plain-text question (no popup)
   └─ Append each pick to specs/decisions.md as a `Status: bound` entry
 
 Draft (LLM judgment; main thread)
   ├─ Map before you cut: enumerate units, apply the predicate, assign, then write the entries
   ├─ Write the map as vision's LAST section; never insert mid-document
   ├─ Edit implicated sections only where the trigger reached them
-  └─ Emit the in-memory draft (NOT yet written to disk)
+  └─ Emit the in-memory draft (not yet written to disk)
 
 Shape gate (deterministic, HARD-blocking; against the in-memory draft; reports in --draft)
   ├─ Required sections present and ordered per _vision-common/vision-format.md
@@ -128,10 +127,8 @@ Ground-truth audit (_author-common/ground-truth-protocol.md; skipped in --draft)
   ├─ V3 constraint figures; V1/V2 rare → drift findings
   └─ Write sidecar audit log
 
-Self-prosecution and imagined-spec-author (_author-common/self-prosecution-protocol.md; skipped in --draft)
-  ├─ Spawn product + architecture + the project's domain-ownership persona, in parallel
-  ├─ THEN run the Imagined-spec-author dry run → SPEC_BOUNDARY_UNBOUND
-  ├─ Consolidate findings; apply auto-fixable; post-fix premise verification
+Imagined-spec-author (skipped in --draft)
+  ├─ Run the Imagined-spec-author dry run → SPEC_BOUNDARY_UNBOUND
   └─ Classify residuals
 
 Coverage audit (runs in every mode; reports rather than blocks in --draft)
@@ -143,7 +140,7 @@ Emission
   └─ Decide emission via the three-state verdict
 ```
 
-In `--draft` mode the Ground-truth audit and Self-prosecution are skipped, and the Shape gate and Plan-lint gate report instead of blocking; the draft is emitted with `verdict: "DRAFT_EMITTED"`. The Coverage audit still runs — enumerating the units is most of what a draft map is for — and its gaps land in the verdict as information rather than as blockers.
+In `--draft` mode the Ground-truth audit and the Imagined-spec-author dry run are skipped, and the Shape gate and Plan-lint gate report instead of blocking; the draft is emitted with `verdict: "DRAFT_EMITTED"`. The Coverage audit still runs — enumerating the units is most of what a draft map is for — and its gaps land in the verdict as information rather than as blockers.
 
 ---
 
@@ -163,7 +160,6 @@ Read the sidecar if it exists. Schema:
   "sections_touched": ["<section name>"],
   "argument_slug": "<spec-slug> | null",
   "ground_truth_at": "<ISO 8601 UTC>",
-  "self_prosecution_at": "<ISO 8601 UTC>",
   "invocation_number": 1,
   "last_vision_sha256": "<hex>",
   "shape_gate": "passed | findings_filed",
@@ -197,7 +193,6 @@ Read the sidecar if it exists. Schema:
   "claims_restructured": 0,
   "claims_skipped_carveout": 0,
   "ground_truth_log": [],
-  "self_prosecution_findings": [],
   "imagined_spec_author_report": {
     "spec_attempted": "<slug>",
     "verdict": "authorable | not_authorable",
@@ -247,11 +242,10 @@ Read in this order. Read once into context; do not re-read in later stages.
 6. **`specs/README.md`** — the roster, in the shape `_vision-common/vision-format.md` § The roster fixes: state, on-loan surface, hoist lists, dated parked items, pending upstream amendments. This is where state lives; nothing read here is copied into the map.
 7. **Every shipped `specs/<slug>/spec.md`** and its **`specs/<slug>/decisions.md`**. The specs are what map-to-shipped-spec conformance is checked against; the logs carry Active `Status: bound` entries that are constraints.
 8. **`specs/decisions.md`** — the boundary-arbitration log. Every Active `Status: bound` entry is a seam the director already decided.
-9. `personas/README.md` — which domain perspective owns which question, for persona resolution at Self-prosecution.
 
 **Never `handoffs/`.** It holds untracked, point-in-time working files that are not current truth. A parked item that originated in a handoff is already distilled into the roster and is read from there.
 
-After reading, build the **invariants ledger** — the facts vision must honor, drawn from `CLAUDE.md` + project memory — and the **bound-seam ledger** — every Active `Status: bound` entry across `specs/decisions.md` and each `specs/<slug>/decisions.md`. The first is the prosecution target for the product persona; the second is the set of boundaries that are never re-litigated.
+After reading, build the **invariants ledger** — the facts vision must honor, drawn from `CLAUDE.md` + project memory — and the **bound-seam ledger** — every Active `Status: bound` entry across `specs/decisions.md` and each `specs/<slug>/decisions.md`. The first is what Ground-truth audit checks the draft against; the second is the set of boundaries that are never re-litigated.
 
 **There is no upstream document above vision.** Its grounding is internal (cross-section consistency), the invariant ledger, and — uniquely at this layer — the shipped specs below it, which are concrete files a map entry can be falsified against.
 
@@ -358,23 +352,15 @@ Apply `_author-common/ground-truth-protocol.md` with the emphasis in `_vision-co
 
 V3 (constraint/data) covers figures vision marks as constraints. V1 (path:line) and V2 (identifier) are rare; if the draft cites them, vision has drifted into spec territory — file as a drift finding, not a verified anchor.
 
-Emit the sidecar audit log even when the draft is rejected at Self-prosecution.
+Emit the sidecar audit log even when the draft is rejected later.
 
 ---
 
-## Self-prosecution and imagined-spec-author
+## Imagined-spec-author
 
-### Persona prosecution
+Persona prosecution (architecture, product, domain ownership) runs in `/vision-review`'s fresh-context tribunal, not here.
 
-Spawn persona agents in parallel using the template in `_author-common/self-prosecution-protocol.md`. **Personas resolve from the project's own `personas/` directory** (`git rev-parse --show-toplevel`), never the skill directory — read `personas/README.md` at Source ingest to resolve names. A project with no `personas/` cannot be self-prosecuted; stop and report.
-
-- **product** — coherence of the decomposition against the product it decomposes, scope, contradictions with the bound-invariant ledger.
-- **architecture** — internal consistency, dependency-graph soundness, whether the set of specs is a buildable whole rather than a partition that reads well.
-- **the project's domain-ownership persona** — the perspective whose domain decides where a mechanism belongs (`game-design.md` in a game project). Boundary questions at this layer are design-ownership questions, so this seat is filled wherever the project has one to fill.
-
-Active critical pairs: universal pairs from `_review-common/critical-pairs.md` only (`P-CLASS-SCOPE`, `P-FULL-FILE`). The vision-specific `P-VISION-*` pairs are a review-stage filter, defined in `/vision-review`.
-
-### Imagined-spec-author dry run (after personas return)
+### Imagined-spec-author dry run
 
 The load-bearing gate between APPROVED and CLOSED, ported directly from the engineering-plan layer's Imagined-Implementer. Follow `_decompose-common/decomposition-principles.md` § The imagined-downstream-author dry run, with the vision layer's substitutions: downstream author `/spec-author`, unit a *spec*, class `SPEC_BOUNDARY_UNBOUND`.
 
@@ -438,7 +424,6 @@ The output **leads with the map diff**, because the director is the reader. Coun
 - [DECOMPOSITION_SURFACE_EXCESS] <slug> — <one-line>; <resolution path>.
 - [HOIST_INCOMPLETE] <parked item> — <one-line>; <resolution path>.
 - [VISION_AMENDMENT_NEEDED] <section> — <one-line>; <resolution path>.
-- [STABLE_DISAGREEMENT] <span> — <one-line>.
 - [OPEN_QUESTION] <span> — <one-line>.
 - [FIX_INTRODUCED_PREMISE_INVERSION] <span> — <one-line>.
 - [STRUCTURAL_LINT_FAILED] <lint defect> — <one-line>.
@@ -462,7 +447,7 @@ The `### Blockers` block is the parse target for `/explain-blockers`; keep the `
   - The next spec is named and scoped.
   - `imagined_spec_author_report.verdict == authorable`.
   - Tier-1 weight = 0; Tier-2 weight ≤ 4 (polish floor).
-  - No `VISION_SHAPE_FAILED`, `VISION_COVERAGE_GAP`, `MAP_CONFORMANCE_GAP`, `SEAM_PREDICATE_MISSING`, `DECOMPOSITION_STATUS_LEAK`, `DECOMPOSITION_SURFACE_EXCESS`, `HOIST_INCOMPLETE`, `VISION_AMENDMENT_NEEDED`, `SPEC_BOUNDARY_UNBOUND`, `STABLE_DISAGREEMENT`, `OPEN_QUESTION`, `FIX_INTRODUCED_PREMISE_INVERSION`, `STRUCTURAL_LINT_FAILED`, `REPO_STATE_DRIFT`.
+  - No `VISION_SHAPE_FAILED`, `VISION_COVERAGE_GAP`, `MAP_CONFORMANCE_GAP`, `SEAM_PREDICATE_MISSING`, `DECOMPOSITION_STATUS_LEAK`, `DECOMPOSITION_SURFACE_EXCESS`, `HOIST_INCOMPLETE`, `VISION_AMENDMENT_NEEDED`, `SPEC_BOUNDARY_UNBOUND`, `OPEN_QUESTION`, `FIX_INTRODUCED_PREMISE_INVERSION`, `STRUCTURAL_LINT_FAILED`, `REPO_STATE_DRIFT`.
 
   `/spec-author <slug>` is unblocked for every spec in the map.
 
@@ -470,7 +455,7 @@ The `### Blockers` block is the parse target for `/explain-blockers`; keep the `
 
 - **NEEDS_USER_INPUT** ⇔ authoring mode is `ship` AND any blocker class above (other than `SPEC_BOUNDARY_UNBOUND`) fires.
 
-- **DRAFT_EMITTED** ⇔ authoring mode is `--draft`. Ground-truth audit and Self-prosecution skipped, Shape gate and Plan-lint reporting only; no spec is unblocked, since the gate that unblocks one did not run.
+- **DRAFT_EMITTED** ⇔ authoring mode is `--draft`. Ground-truth audit and Imagined-spec-author skipped, Shape gate and Plan-lint reporting only; no spec is unblocked, since the gate that unblocks one did not run.
 
 ### Disk-write semantics
 
@@ -500,7 +485,7 @@ While any blocker remains unresolved, the section keeps only the still-open bloc
 ## Hard rules
 
 - **The compatibility gate runs first.** No `vision.md` at the repo root → decline in one line and stop. Never ask; detect by file presence.
-- **Stage order is fixed.** State load → Source ingest → Seam survey → Seam alignment → Draft → Shape gate → Plan-lint → Ground-truth audit → Self-prosecution and imagined-spec-author → Coverage audit → emission. `--draft` skips exactly two stages — Ground-truth audit and Self-prosecution — and downgrades the Shape gate and Plan-lint to reporting runs. Every other stage runs in every mode.
+- **Stage order is fixed**, per the Workflow diagram above. `--draft` skips exactly two stages — Ground-truth audit and Imagined-spec-author — and downgrades the Shape gate and Plan-lint to reporting runs.
 - **Scope is section-bounded unless the ask says otherwise.** The map is owned unconditionally; every other section is touched only where a trigger reached it, and only in the implicated passage. A whole-document re-author happens on an explicit plain-language clean-slate ask, never as a side effect of clearing a map defect.
 - **`handoffs/` is never read.** Not as a source, not as a citation, not to resolve a parked item.
 - **The Shape gate and Plan-lint are HARD-blocking in `ship` mode.** Shape failures emit the partial draft with `VISION_SHAPE_FAILED`; lint failures are fixed in-loop or surfaced as `STRUCTURAL_LINT_FAILED`. A draft with structural defects never reaches the Ground-truth audit, and `--strict` is what makes a map-less `ship` run stop rather than warn.
@@ -545,17 +530,12 @@ While any blocker remains unresolved, the section keeps only the still-open bloc
 
 **`CLAUDE.md` absent:** degraded ground-truth coverage; print a warning. Where the vocabulary table lived in `CLAUDE.md`, the vocabulary coverage obligation cannot be enumerated — say so in the verdict rather than reporting coverage complete.
 
-**`personas/` absent:** stop and report. Self-prosecution cannot run, and a map that skipped it is not a map anyone should author against.
-
-**`--draft` mode:** Ground-truth audit and Self-prosecution skipped; the Shape gate and Plan-lint (without `--strict`) report without blocking; the Coverage audit runs and reports. Sidecar marked `authoring_mode: "draft"` and `verdict: "DRAFT_EMITTED"`. Vision IS written to disk with NO `Status:` frontmatter. No spec is unblocked.
+**`--draft` mode:** Ground-truth audit and Imagined-spec-author skipped; the Shape gate and Plan-lint (without `--strict`) report without blocking; the Coverage audit runs and reports. Sidecar marked `authoring_mode: "draft"` and `verdict: "DRAFT_EMITTED"`. Vision IS written to disk with NO `Status:` frontmatter. No spec is unblocked.
 
 ---
 
 ## Relationship to sister skills
 
-- **`/vision-review`** prosecutes the map written here and consults this skill's sidecar to skip re-prosecuting author-arbitrated claims. It is the immediate next step after a CLOSED or APPROVED draft.
-- **`/spec-author`** consumes the map downstream: its Source ingest reads `vision.md` and the entry for the spec under work, and its map conformance holds the spec to what its entry says it owns. **A CLOSED verdict here is what unblocks `/spec-author <slug>`;** APPROVED unblocks only the specs no pending boundary call touches.
-- **`/spec-review`** re-tests every split line each time a spec is authored against it, on a concrete rule rather than in the abstract. That downstream re-test is the map's strongest backstop, the same way the chunk-plan layer is what finally proves an engineering plan's DAG.
+- **`/vision-review`** prosecutes the map written here and consults this skill's sidecar to skip re-prosecuting author-arbitrated claims.
+- **`/spec-author`** consumes the map downstream: Source ingest reads the entry for the spec under work, and map conformance holds the spec to what its entry says it owns.
 - **`/explain-blockers`** triages this skill's `### Blockers` block and the boundary calls an APPROVED verdict leaves outstanding.
-
-Vision is the root artifact; this skill exists to make its decomposition the part of it nothing downstream has to guess at.

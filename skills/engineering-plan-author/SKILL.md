@@ -1,6 +1,6 @@
 ---
 name: engineering-plan-author
-description: Writes or rewrites a feature's `engineering-plan.md` — the chunk DAG between the brief and per-chunk plans — applying structural lint, brief-conformance, goal-verification, ground-truth verification, and self-prosecution at write time rather than review time. Run once per cycle, then `/engineering-plan-review-v2`. Sister to `/brief-author` and `/plan-author`.
+description: Writes or rewrites a feature's `engineering-plan.md` — the chunk DAG between the brief and per-chunk plans — applying structural lint, brief-conformance, goal-verification, ground-truth verification, and an imagined-implementer dry run at write time rather than review time. Run once per cycle, then `/engineering-plan-review-v2`. Sister to `/brief-author` and `/plan-author`.
 user-invocable: true
 ---
 
@@ -19,7 +19,7 @@ The engineering plan is the contract between the brief (what we're shipping) and
 - `$ARGUMENTS` (optional):
   - `<feature>` — the feature directory under `features/`. Required if not inferable from cwd. A tracked feature resolved without a track stops and asks which track (or whether a new one is intended); it does not pick one.
   - `<feature>/<track>` — one specific plan of a tracked feature. Authoring a track that does not exist yet creates `features/<feature>/plans/<track>/` — but adding a track to a flat feature is a director-level call, so confirm in plain language before migrating an existing flat plan into `plans/`.
-  - `--draft` — quick-exploration mode; skip Plan-lint, Concern-lint, Ground-truth audit, and Self-prosecution.
+  - `--draft` — quick-exploration mode; skip Plan-lint, Concern-lint, Ground-truth audit, and Imagined-implementer.
   - `--no-worktree` — (when your project provides a worktree bootstrap script) skip **Engineering-plan-worktree provisioning** and author in the current checkout. Use when you deliberately want the plan written in place — e.g. you are already set up in the tree you want it to land in, or you are consciously not using a per-plan branch.
 
 **The author runs once per cycle.** It produces the first draft; the next step in the cycle is to run `/engineering-plan-review-v2`, and the session agent then applies its findings — plus your blocker resolutions — directly to `engineering-plan.md`. The author is not re-invoked to apply changes. There is no `--rewrite` flag. When `<plan-root>/engineering-plan.md` already exists or its author sidecar is present, invoke `/engineering-plan-author <feature>` again only for an explicit clean-slate re-author (ask in plain language); that fresh run treats the existing plan and any prior review state as carry-forward constraints — a chunk the user removed or a decision the user closed is not re-introduced.
@@ -28,7 +28,7 @@ The engineering plan is the contract between the brief (what we're shipping) and
 
 `~/.claude/cache/author-state/<slug>.json`, where `<slug>` is `<feature>__engineering-plan` under the flat layout and `<feature>__<track>__engineering-plan` under the tracked one, per `~/.claude/skills/_plan-common/layout.md` § State-slug derivation. The reviewer writes its own state under the **same** slug in `~/.claude/cache/review-state/`, so author and reviewer address one plan by one name.
 
-The reviewer skill `/engineering-plan-review-v2` consults this sidecar to skip re-prosecuting claims the author already verified, and to read `introduced_identifiers` (cross-chunk contracts the engineering plan introduces — type names, table names, flag names, enum values, file paths of shared modules; chunk-internal identifiers do NOT belong in the engineering plan per `P-EP-IMPL-DETAIL`).
+The reviewer skill `/engineering-plan-review-v2` consults this sidecar to skip re-prosecuting claims the author already verified, and to read `introduced_identifiers` (cross-chunk contracts the engineering plan introduces — type names, table names, flag names, enum values, file paths of shared modules; chunk-internal identifiers do not belong in the engineering plan per `P-EP-IMPL-DETAIL`).
 
 ---
 
@@ -36,7 +36,7 @@ The reviewer skill `/engineering-plan-review-v2` consults this sidecar to skip r
 
 ```
 State load (deterministic; ~5 seconds)
-  ├─ mkdir -p ~/.claude/cache/author-state (Write does NOT auto-create parents;
+  ├─ mkdir -p ~/.claude/cache/author-state (Write does not auto-create parents;
   │   the reviewer-side machinery only creates ~/.claude/cache/review-state)
   ├─ Read author sidecar at ~/.claude/cache/author-state/<slug>.json
   ├─ Read review state at ~/.claude/cache/review-state/<slug>.json (warm carry-forward;
@@ -76,7 +76,7 @@ Draft (LLM judgment; main thread)
   ├─ Invariants and Threat model are populated OR carry their explicit disclaimer
   ├─ Every Goal in the brief maps to ≥1 chunk in Brief Mapping (or to Supporting infrastructure)
   ├─ Decisions-closure table covers every cross-chunk wiring decision
-  └─ Emit first draft to in-memory buffer (NOT yet written to disk)
+  └─ Emit first draft to in-memory buffer (not yet written to disk)
 
 Brief-conformance gate (mandatory, HARD-blocking; runs BEFORE Plan-lint)
   ├─ Materialize in-memory draft to ~/.claude/cache/author-state/<slug>-DRAFT.md
@@ -135,10 +135,9 @@ Concern-lint gate (deterministic, HARD-blocking unless carry-forward applies)
   │   and decided) record an explicit bundle arbitration in `## Decisions closure`
   │   citing the durable decision so future invocations carry forward deterministically.
   ├─ Other syntactic patterns (` AND ` conjunctions, comma lists, plus-separators,
-  │   multi-clause descriptions) are NOT refusal triggers at this gate — they fire
+  │   multi-clause descriptions) are not refusal triggers at this gate — they fire
   │   false-positives on legitimate prose. Concern judgment for these cases is
-  │   semantic, performed by the ai-development persona's halved-work test in
-  │   Self-prosecution against each chunk row.
+  │   semantic: /engineering-plan-review-v2 applies the halved-work test to each row.
   └─ On clean pass (no self-disclosure matches, or all matches resolved by
       carry-forward): proceed to Ground-truth audit.
 
@@ -150,28 +149,24 @@ Ground-truth audit (`_author-common/ground-truth-protocol.md`)
   ├─ V3 (constraint): chunk dependencies (claim "X depends on Y" verified against the dependency graph)
   └─ Write sidecar audit log
 
-Self-prosecution and imagined-implementer (`_author-common/self-prosecution-protocol.md`)
-  ├─ Spawn architecture, ai-development, product, backend, testing in parallel
-  ├─ Each runs the premise-interrogation sub-pass + the standard-prosecution sub-pass
-  ├─ THEN run Imagined-Implementer dry-run (author-side; engineering-plan layer only):
+Imagined-implementer and emission
+  ├─ Run Imagined-Implementer dry-run (author-side; engineering-plan layer only):
   │     - Pick the first chunk in the dependency graph that has no upstream dependency
   │     - Attempt to author its chunk plan in a single thought-experiment pass (not actually written)
   │     - Surface every cross-chunk wiring decision the imagined-implementer cannot bind
   │     - File these as IMPLEMENTABILITY_GAP — same blocker class the reviewer uses
   ├─ Run the no-annexation check at chunk grain against the parent spec's Coverage table
-  ├─ Consolidate findings; apply auto-fixable
-  ├─ Run post-fix premise verification on orchestrator-rewritten prose
-  ├─ Classify residuals (STABLE_DISAGREEMENT, OPEN_QUESTION, FIX_INTRODUCED_PREMISE_INVERSION,
-  │   IMPLEMENTABILITY_GAP, BRIEF_AMENDMENT_NEEDED, SPEC_AMENDMENT_NEEDED, UNCORROBORATED_RESET)
+  ├─ Classify residuals (OPEN_QUESTION, FIX_INTRODUCED_PREMISE_INVERSION,
+  │   IMPLEMENTABILITY_GAP, BRIEF_AMENDMENT_NEEDED, SPEC_AMENDMENT_NEEDED)
   └─ Decide emission via three-state verdict:
       ├─ CLOSED: write engineering plan with NO `Status:` frontmatter + persist + verdict (per-chunk authoring is unblocked)
       ├─ APPROVED: write engineering plan with NO `Status:` frontmatter + persist + verdict (shape-correct, but cross-chunk
-      │           decisions still undecided — do NOT yet author per-chunk plans; IMPLEMENTABILITY_GAPs in the body)
+      │           decisions still undecided — do not yet author per-chunk plans; IMPLEMENTABILITY_GAPs in the body)
       └─ NEEDS_USER_INPUT: write partial draft with `Status: needs-user-input` and inline `## Pending blockers`
                           + persist + render verdict
 ```
 
-In `--draft` mode the Plan-lint, Concern-lint, Ground-truth, and Self-prosecution stages are all skipped; the draft is emitted directly with `verdict: "DRAFT_EMITTED"` per the rule under Edge cases.
+In `--draft` mode the Plan-lint, Concern-lint, Ground-truth, and Imagined-implementer stages are all skipped; the draft is emitted directly with `verdict: "DRAFT_EMITTED"` per the rule under Edge cases.
 
 ---
 
@@ -194,7 +189,6 @@ Read the author sidecar. Schema (extends the brief-author sidecar with engineeri
   },
   "authoring_mode": "ship | draft",
   "ground_truth_at": "<ISO 8601 UTC>",
-  "self_prosecution_at": "<ISO 8601 UTC>",
   "imagined_implementer_at": "<ISO 8601 UTC>",
   "invocation_number": <int>,
   "last_engineering_plan_sha256": "<hex>",
@@ -209,13 +203,10 @@ Read the author sidecar. Schema (extends the brief-author sidecar with engineeri
   "chunk_count": <int>,
   "chunk_dag": [{"slug": "...", "depends_on": [...]}, ...],
   "ground_truth_log": [...],
-  "self_prosecution_findings": [...],
   "imagined_implementer_findings": [...],
   "no_annexation": "not_applicable | clean | <N> claims",
-  "exclusion_challenges": [...],
   "conformance_gate_model": "<model pinned for the Brief-conformance gate, or null if it did not run>",
   "ground_truth_model": "<haiku unless inline>",
-  "persona_model": "<sonnet per the pin>",
   "authoring_residual": [...],
   "prior_blockers": [
     {
@@ -254,7 +245,7 @@ Read the author sidecar. Schema (extends the brief-author sidecar with engineeri
 }
 ```
 
-`prior_blockers` / `recently_resolved_blockers` mirror the reviewer state schema in `~/.claude/cache/review-state/` so `/explain-blockers` parses both with one parser. Verdict semantics differ from brief-author / plan-author: `APPROVED` means shape-correct AND one or more `IMPLEMENTABILITY_GAP` entries remain in `prior_blockers`; `CLOSED` means `prior_blockers` is empty AND every cross-chunk decision is bound. `DRAFT_EMITTED` is set when authoring_mode is `--draft` (Plan-lint, Concern-lint, Ground-truth audit, and Self-prosecution skipped); the engineering plan IS written to disk in this mode with NO `Status:` frontmatter, and the sidecar's `authoring_mode: "draft"` carries the load-bearing draft signal that downstream skills consult. `NEEDS_USER_INPUT` is set when one or more HIGH+ blockers remain (other than IMPLEMENTABILITY_GAP, which lands at APPROVED); the partially-improved engineering plan IS written to disk with frontmatter `Status: needs-user-input` AND an inline `## Pending blockers` section listing each unresolved finding verbatim — the session agent then applies the user's blocker resolutions directly to the plan and clears the `Status:` line once they land, and the author is not re-invoked. Only HIGH+ findings land in `prior_blockers`; LOW findings under the polish floor stay in `authoring_residual`.
+`prior_blockers` / `recently_resolved_blockers` mirror the reviewer state schema in `~/.claude/cache/review-state/` so `/explain-blockers` parses both with one parser. Verdict semantics differ from brief-author / plan-author: `APPROVED` means shape-correct AND one or more `IMPLEMENTABILITY_GAP` entries remain in `prior_blockers`; `CLOSED` means `prior_blockers` is empty AND every cross-chunk decision is bound. `DRAFT_EMITTED` is set when authoring_mode is `--draft` (Plan-lint, Concern-lint, Ground-truth audit, and Imagined-implementer skipped); the engineering plan IS written to disk in this mode with NO `Status:` frontmatter, and the sidecar's `authoring_mode: "draft"` carries the load-bearing draft signal that downstream skills consult. `NEEDS_USER_INPUT` is set when one or more HIGH+ blockers remain (other than IMPLEMENTABILITY_GAP, which lands at APPROVED); the partially-improved engineering plan IS written to disk with frontmatter `Status: needs-user-input` AND an inline `## Pending blockers` section listing each unresolved finding verbatim — the session agent then applies the user's blocker resolutions directly to the plan and clears the `Status:` line once they land, and the author is not re-invoked. Only HIGH+ findings land in `prior_blockers`; LOW findings under the polish floor stay in `authoring_residual`.
 
 `decomposition_stub: "absent"` is the one name for the no-decomposition degradation, and `/engineering-plan-review-v2` records the same condition as `Decomposition trace: N/A — no decomposition resolved`. One condition, one vocabulary per side. `parent_spec` carries three resolution states, not two: a path, `null` when the brief names no spec, and `named but missing — <path>` when it names one that is not on disk — the last is a finding, not a silent no-op.
 
@@ -266,39 +257,12 @@ Also read the brief-author sidecar `~/.claude/cache/author-state/<feature>__brie
 
 ## Engineering-plan-worktree provisioning (when your project provides a worktree bootstrap script; runs after State load, before Source ingest)
 
-When your project provides a worktree bootstrap script, the engineering plan is authored inside a **lightweight, per-plan worktree** off `origin/main`, not in the primary checkout — the same convention `/brief-author` applies at the brief layer and `/plan-author` at the chunk layer. Engineering-plan authoring only ever writes markdown (the plan file), so the worktree is a plain `git worktree add` — it does **NOT** use the bootstrap script and provisions **no** dev-services stack, dependencies, or seed data (that heavy path is `/execute-plan`'s, for code that runs tests). This keeps the primary checkout clean and lets parallel authoring sessions run without racing on the shared tree.
+Follows `~/.claude/skills/_author-common/authoring-worktree.md` — the same convention `/brief-author` applies at the brief layer and `/plan-author` at the chunk layer. No extra no-op conditions beyond that file's universal three.
 
-The provisioning happens after State load (which only touches the global `~/.claude/cache` sidecars) and before Source ingest, because Source ingest reads repo files (`brief.md`, `decisions.md`, any existing `engineering-plan.md`, `CLAUDE.md`, `schema.prisma`, `operations.graphql`, sibling engineering plans) and must resolve them inside the worktree when they are on `main`, or from the invocation checkout when they are not yet merged (see the cold-create fallback).
-
-### When it runs
-
-Provisioning runs unless ANY of the following holds, in which case this stage is a no-op and authoring proceeds **in place** (record the reason in the sidecar and verdict):
-
-- **`--no-worktree` was passed.**
-- **Already inside a linked worktree** — `git rev-parse --git-dir` differs from `git rev-parse --git-common-dir`. The session is already isolated in some `.worktrees/<name>`; write the plan there rather than nesting a worktree in a worktree.
-- **No worktree bootstrap script** — no executable bootstrap script exists at the repo root (`git rev-parse --show-toplevel`). This skill is global; the whole stage is a no-op elsewhere.
-
-### Worktree identity
-
-Deterministic, per-plan. Let `MAIN_ROOT` = `git rev-parse --show-toplevel`.
-
-- `WT_NAME` = `BRANCH` = `<feature>-ep` under the flat layout, `<feature>-<track>-ep` under the tracked one (one worktree per engineering plan, so a tracked feature's per-track plans never collide).
-- `WT_PATH` = `$MAIN_ROOT/.worktrees/$WT_NAME`.
-
-The `-ep` suffix names the artifact layer: it keeps this worktree distinct from `/brief-author`'s `<feature>-brief` worktree, `/plan-author`'s `<chunk-slug>-plan` worktrees, and `/execute-plan`'s `<chunk-slug>` implementation worktrees, and keeps `/cleanup-worktree`'s `-plan`-specific next-step hint (the ready-to-paste `/execute-plan` command) from firing on an engineering-plan branch.
-
-### Steps
-
-1. **Reuse guard.** If `$WT_PATH` already exists:
-   - its checked-out branch is `$BRANCH` (`<WT_NAME>`) → **adopt it**: re-anchor to `$WT_PATH`, skip creation. This is a re-author of the same feature's engineering plan.
-   - any other branch → REFUSE `EP_WORKTREE_COLLISION` (something else owns that path; the user resolves it — e.g. `/cleanup-worktree <WT_NAME>`).
-2. **Sync + pin the base (fresh create only).** `git -C "$MAIN_ROOT" fetch origin main`. Pin the branch to `origin/main` explicitly rather than forking off the shared checkout's current HEAD (the shared-tree branch-creation race): `git -C "$MAIN_ROOT" branch "$BRANCH" origin/main`. If `$BRANCH` already exists with no worktree (a leftover from an aborted run), reuse it; otherwise the branch is live elsewhere → REFUSE `EP_BRANCH_EXISTS`.
-3. **Create the worktree.** `git -C "$MAIN_ROOT" worktree add "$WT_PATH" "$BRANCH"`. Plain and fast — no bootstrap script, no DB/deps.
-4. **Re-anchor.** Set the working directory to `$WT_PATH` for Source ingest and every stage below. All repo reads (`brief.md`, `decisions.md`, existing `engineering-plan.md`, `CLAUDE.md`, `schema.prisma`, `operations.graphql`, sibling `features/*/engineering-plan.md` shape references) and the final engineering-plan write resolve inside `$WT_PATH`. The sidecars (`~/.claude/cache/author-state/`, `~/.claude/cache/review-state/`) and project-memory reads keep their absolute paths — they are outside the repo and unaffected.
-
-### Upstream presence (cold-create fallback)
-
-A per-plan worktree is a fresh branch off `origin/main`, so it carries `brief.md` / `decisions.md` only when they are already merged to `main`. At engineering-plan time the brief has frequently **not** merged yet — it is often still on its own `<feature>-brief` PR branch — so this fallback is a common path, not a rare one. When the worktree lacks the brief or decisions, do NOT treat the HARD-blocking source as missing: read `brief.md` / `decisions.md` from the **invocation checkout** by absolute path (so run the skill from a checkout that actually has them — the `<feature>-brief` branch, or an in-place draft), still write the new `engineering-plan.md` into the worktree, and surface a SOFT note in the verdict — the engineering plan should land on `main` via this branch's PR so downstream skills review against the real upstream. Record `engineering_plan_worktree.upstream_from: "invocation-checkout (cold-create fallback)"`. If neither the worktree nor the invocation checkout has `brief.md`, the Source-ingest HARD requirement fires and the skill refuses — an engineering plan without a brief is fan fiction.
+- **Worktree identity.** Deterministic, per-plan: `WT_NAME` = `BRANCH` = `<feature>-ep` under the flat layout, `<feature>-<track>-ep` under the tracked one (one worktree per engineering plan, so a tracked feature's per-track plans never collide). The `-ep` suffix keeps this worktree distinct from `/brief-author`'s `<feature>-brief` worktree, `/plan-author`'s `<chunk-slug>-plan` worktrees, and `/execute-plan`'s `<chunk-slug>` implementation worktrees, and keeps `/cleanup-worktree`'s `-plan`-specific next-step hint from firing on an engineering-plan branch.
+- **Refusal classes.** Step 1 collision → `EP_WORKTREE_COLLISION`. Step 2 branch-exists → `EP_BRANCH_EXISTS`.
+- **What re-anchors.** `brief.md`, `decisions.md`, existing `engineering-plan.md`, `CLAUDE.md`, `schema.prisma`, `operations.graphql`, sibling `features/*/engineering-plan.md` shape references, and the final engineering-plan write. The sidecars (`~/.claude/cache/author-state/`, `~/.claude/cache/review-state/`) and project-memory reads keep their absolute paths.
+- **Cold-create fallback.** Authority stack is `brief.md` / `decisions.md`. At engineering-plan time the brief has frequently not merged yet — it is often still on its own `<feature>-brief` PR branch — so this fallback is a common path, not a rare one. Record `engineering_plan_worktree.upstream_from: "invocation-checkout (cold-create fallback)"`. If neither the worktree nor the invocation checkout has `brief.md`, the Source-ingest brief requirement fires and the skill refuses.
 
 ---
 
@@ -347,7 +311,7 @@ Mirror this section template (matches the shape of existing engineering plans):
 # <Feature Name> — Engineering Plan
 
 **Brief:** [`./brief.md`](./brief.md)
-<!-- Status frontmatter is OPTIONAL. `needs-user-input` ONLY when the engineering plan is mid-cycle (auto-managed by /engineering-plan-author NEEDS_USER_INPUT path); `closed` ONLY via /ep-close (implementation complete — this skill never writes it and refuses a plan carrying it). Otherwise omit entirely. Other lifecycle states (Frozen, Archived) are derived from git state, not frontmatter. -->
+<!-- Status frontmatter is OPTIONAL. `needs-user-input` only when the engineering plan is mid-cycle (auto-managed by /engineering-plan-author NEEDS_USER_INPUT path); `closed` only via /ep-close (implementation complete — this skill never writes it and refuses a plan carrying it). Otherwise omit entirely. Other lifecycle states (Frozen, Archived) are derived from git state, not frontmatter. -->
 <!-- Status: needs-user-input -->  <!-- only when mid-cycle -->
 
 **Created:** <YYYY-MM-DD>
@@ -366,7 +330,7 @@ Mirror this section template (matches the shape of existing engineering plans):
 | <change> | <chunk-slug or "Manual review"> |
 
 ### Supporting infrastructure
-- **<chunk-slug>** — <one-line description, ONE CONCERN ONLY>
+- **<chunk-slug>** — <one-line description, one concern only>
 
 ### Scope enforcement
 | Scope item | Bucket | Kind | Enforcement |
@@ -441,14 +405,14 @@ entire body is one line: `No threat-model surface — <reason>.`>
 
 ### Drafting rules — anti-thrash discipline
 
-- **One concern per chunk row.** Only self-disclosure (`\bN-concern\b`, `\bbundle\b`, `\bbundling\b`) auto-refuses at the deterministic Concern-lint gate. Conjunctions, comma lists, plus-separators, and multi-clause descriptions are NOT auto-refusal triggers — they fire false-positives on legitimate prose ("extract helper used in 12 sites and migrate callsites" is one concern; "add fieldA, fieldB, fieldC to User model" is one schema change). Concern judgment for these is semantic: the ai-development persona applies the halved-work test to each chunk row in Self-prosecution. Mutual load-bearing is shipping-order, not bundling.
+- **One concern per chunk row**, enforced at the Concern-lint gate below (§ Concern-lint gate has the refusal pattern, the exempted syntactic forms, and the halved-work test). Mutual load-bearing is shipping-order, not bundling.
 - **Every brief Goal maps to ≥1 chunk.** No orphan Goals. Cross-cutting infrastructure (rate limiters, error helpers, observability) maps to `### Supporting infrastructure` not a brief Goal (per `P-EP-BRIEF-GOALS`).
 - **Chunks are cut inside the slice the spec assigned this brief.** Where a parent spec with `## Decomposition` resolves, the Coverage table already dispositioned every spec unit, and the chunk DAG inherits that cut whole: no chunk implements surface the table assigns to a **sibling brief slug** or excludes by a **named seam**. When a chunk's work sits near a boundary, place it by that seam's split-line predicate — hand the predicate the chunk's concern and take the side it returns, rather than arguing the placement from what is convenient to build together. A chunk the predicate puts on the far side belongs to the sibling brief, and reaching for it is annexation however well it factors here. A seam whose predicate cannot place the chunk — it names no side for this concern, or it returns both — is the spec layer's defect rather than this plan's: file `SPEC_AMENDMENT_NEEDED` routed to `/spec-author`, naming the seam, quoting its predicate, and naming the chunk it could not place. Do not guess the side. With no spec or no decomposition, chunks are cut against the brief alone.
 - **Every chunk carries an intent, and Foundation carries an obligation.** `Foundation` (schema, types, scaffolding — no behavior change), `Behavior` (the user- or wire-visible change), `Hardening` (tests, error paths, observability), `Migration` (data/schema migration plus the runtime change safety requires). A `Foundation` chunk that no other chunk depends on ships dead code by definition — it changes no behavior and has no consumer — so either fold it into the chunk that consumes it or the label is wrong. `/plan-lint` FAILs the orphan case. A `Migration` chunk sequences *after* the runtime that makes the schema forward-compatible; a Migration chunk with no Foundation or Behavior dependency is almost always expand-then-contract inverted.
 - **Invariants are required; content is not.** Write the cross-chunk rules, or the single line `No cross-chunk invariants — <reason>.` Never manufacture filler to fill the section: a fake invariant with a fake Falsifier passes `/plan-lint` and teaches the next reader that the section is decoration. Each real invariant carries `Form:` (`test` | `assert` | `gate` | `doc`) and `Falsifier:` — the one check that would disprove it. If you cannot write the Falsifier, what you have is prose; either sharpen it into a rule or drop it. `Form: doc` on a rule in a high-risk class is an unenforced invariant and reads as one.
 - **Threat model is required; a disclaimer is a valid answer.** Populate it when the feature touches authentication, session or token lifetime, follow/block, writes to user-owned data, a public-vs-locked exposure boundary, external-data ingestion, or an LLM-mediated path. Otherwise state `No threat-model surface — <reason>.` The articulated decision is the deliverable — an empty table and a missing section read identically, and neither is an answer. Rows are specific to this feature; a paraphrased generic threat list is worse than the disclaimer because it looks like work. Each row's detection ties to an Invariants entry where one exists, and a threat with no falsifiable detection goes in `Residual risks:` rather than hiding in an empty cell.
 - **Scope enforcement covers every brief exclusion, and the bucket carries through.** `Not planned` and `Not in scope (this release)` items get `testable-absence` or `scope-boundary` as before. `Intentionally deferred` items get `deferred-tracked` and repeat the destination — they are not enforced as absent, because the feature has committed to shipping them later. Silently promoting a deferred item to `scope-boundary` erases a commitment; silently demanding an assert-absence test for one manufactures work against something you intend to build.
-- **Every EP ends with a dedicated acceptance chunk (the DAG sink).** One chunk whose concern is the contract-level acceptance suite — executable tests proving each brief Goal is honored on the assembled feature and each testable Non-goal stays excluded. Its Code-deps list every delivering chunk (so the suite runs against the whole feature) and no chunk depends on it. It is what the Goals `Verified by` and testable-Non-goal `Enforcement` cells point at. It is ONE concern regardless of how many Goals it covers — do NOT apply the halved-work / multi-concern test to it, and its per-Goal test coverage does NOT count toward `CHUNK_SURFACE_EXCESS` (its introduced identifiers are chunk-internal test names, and it owns no cross-chunk contract). It is contract-level only — it does not duplicate per-chunk TDD, which proves local behavior. A missing acceptance chunk is a `GOAL_VERIFICATION_GAP` blocker. Phrase its concern as a single noun — "the brief contract" — not "Goals and Non-goals": its chunk-index description uses a comma, not "and" ("prove brief Goals honored, testable Non-goals excluded"), so that when its per-chunk plan is authored the single-concern Goal sentence does not trip `/plan-lint`'s `goal-and` check.
+- **Every EP ends with a dedicated acceptance chunk (the DAG sink).** One chunk whose concern is the contract-level acceptance suite — executable tests proving each brief Goal is honored on the assembled feature and each testable Non-goal stays excluded. Its Code-deps list every delivering chunk (so the suite runs against the whole feature) and no chunk depends on it. It is what the Goals `Verified by` and testable-Non-goal `Enforcement` cells point at. It is ONE concern regardless of how many Goals it covers — do not apply the halved-work / multi-concern test to it, and its per-Goal test coverage does not count toward `CHUNK_SURFACE_EXCESS` (its introduced identifiers are chunk-internal test names, and it owns no cross-chunk contract). It is contract-level only — it does not duplicate per-chunk TDD, which proves local behavior. A missing acceptance chunk is a `GOAL_VERIFICATION_GAP` blocker. Phrase its concern as a single noun — "the brief contract" — not "Goals and Non-goals": its chunk-index description uses a comma, not "and" ("prove brief Goals honored, testable Non-goals excluded"), so that when its per-chunk plan is authored the single-concern Goal sentence does not trip `/plan-lint`'s `goal-and` check.
 - **Every Goal has a `Verified by` proof; every Non-goal is classified.** In Brief mapping → Goals, each Goal's `Verified by` names the acceptance chunk (or `Manual review — <reason>` only when the outcome is genuinely not observably automatable; a Goal that could be asserted but is left manual is a `GOAL_VERIFICATION_GAP`). In Brief mapping → Non-goals enforcement, each Non-goal is `testable-absence` (an observable exclusion — endpoint 404s, flag-off path inert, dismissed items never surface → the acceptance chunk owns an assert-absence test) or `scope-boundary` (a capability not built → `not test-assertable — <reason>`, no test). Mis-marking an observably-assertable exclusion as `scope-boundary` is a `GOAL_VERIFICATION_GAP` (a missing test hiding behind the classification).
 - **No chunk-internal identifiers in the engineering plan.** Test names, single-file function names, internal phase splits, files-to-create lists, exact log strings, SQL queries, regex patterns — all chunk-internal. Per `P-EP-IMPL-DETAIL`, the engineering plan names cross-chunk contracts only.
 - **Every cross-chunk decision is in Decisions-closure.** Status ∈ {bound, open, deferred-to-<chunk>}. `bound` means the decision is fully resolved; `open` means it needs user arbitration before the chunk plan can be authored; `deferred-to-<chunk>` means the listed chunk owns the decision.
@@ -460,7 +424,7 @@ entire body is one line: `No threat-model surface — <reason>.`>
   - **Class B contradiction** (the draft contradicts a bound *wiring* decision — file path, schema column, module ownership, transaction boundary): bound decision wins. Rewrite the draft to match. If the contradiction is itself a discovery (new repo state invalidates the bound decision), surface as `OPEN_QUESTION` and the user re-arbitrates.
   - **Class A contradiction** (the draft asserts something a brief Goal or Non-goal forbids, even if a bound decision separately committed to it): the **brief wins**. Refuse to emit the section. Surface as `BRIEF_NONGOAL_TRESPASS` blocker — the bound decision is itself a defect that needs un-binding or brief amendment. Do not silently align with the bound decision; that resumes the accumulation pattern this rule exists to break.
   - **Boundary contradiction** (the draft's chunk placement contradicts an Active `Status: bound` entry in the **parent spec's** decisions logs — which briefs exist, where the seam between two of them sits): the bound call **wins and is never re-litigated at this layer**. Rewrite the placement to match it. Where the placement cannot be rewritten without moving the boundary itself, that is a blocker, not a draft decision: surface it as `OPEN_QUESTION` naming the bound entry and the chunk that crossed it, for `/spec-author` to re-cut. A *fix* that moves a bound boundary files `FIX_INTRODUCED_PREMISE_INVERSION` unless the director explicitly re-cut upstream first — re-cutting is `/spec-author`'s Seam alignment, and it supersedes the bound entry in the spec's log the usual two-step way.
-  The Self-prosecution carry-forward auto-retract handles persona findings reactively; the proactive write-side pair runs at the Brief-conformance gate (which spawns the Brief-conformance Prosecutor against the in-memory draft) and at this rule (which scans the draft against both logs' bound decisions before emission).
+  The write-side checks run at the Brief-conformance gate (which spawns the Brief-conformance Prosecutor against the in-memory draft) and at this rule (which scans the draft against both logs' bound decisions before emission).
 
 ---
 
@@ -472,7 +436,7 @@ The gate runs the same Brief-conformance Prosecutor as the reviewer side — sam
 
 ### Procedure
 
-1. **Draft the chunk DAG in memory.** Build the chunk index, Brief Mapping, Supporting infrastructure entries, Architecture summary, Invariants, and any Decisions-closure entries the draft commits to binding. Hold the draft in memory; do NOT write the final plan to disk yet.
+1. **Draft the chunk DAG in memory.** Build the chunk index, Brief Mapping, Supporting infrastructure entries, Architecture summary, Invariants, and any Decisions-closure entries the draft commits to binding. Hold the draft in memory; do not write the final plan to disk yet.
 
 2. **Materialize the draft to a temp file** under `~/.claude/cache/author-state/<slug>-DRAFT.md`. The prosecutor needs to Read a file, not a prompt-embedded string. The temp file is cleared on gate exit (pass or fail).
 
@@ -486,7 +450,7 @@ The gate runs the same Brief-conformance Prosecutor as the reviewer side — sam
    - `{plan_layer}` = `engineering-plan`
    - `{additional_examples}` = the sidecar's accumulated `brief_conformance_calibration_examples` (false-positive resolutions from prior invocations; empty on first round)
 
-   **(b) One Scope-fidelity Adversary per at-risk Goal**, each with the second prompt and exactly ONE Goal. Enumerate the brief's Goals, select the at-risk subset (a Goal carrying a domain quantifier — "every", "across", "all", "any", "going forward", "at every surface" — OR naming an authoritative signal/basis the outcome must be judged on; single-surface concrete Goals are not at-risk and get none), and for each selected Goal substitute `{goal_under_review}` = that Goal verbatim with the other four substitutions identical to (a). **NEVER batch multiple Goals into one adversary** — isolation is the load-bearing, validated separation. Record the selected and skipped-as-not-at-risk Goals in the sidecar block below. This is the author-side prevention pair: the draft's own chunk DAG is prosecuted for scope/authority/timing parity before it ever reaches the reviewer.
+   **(b) One Scope-fidelity Adversary per at-risk Goal**, each with the second prompt and exactly ONE Goal. Enumerate the brief's Goals, select the at-risk subset (a Goal carrying a domain quantifier — "every", "across", "all", "any", "going forward", "at every surface" — OR naming an authoritative signal/basis the outcome must be judged on; single-surface concrete Goals are not at-risk and get none), and for each selected Goal substitute `{goal_under_review}` = that Goal verbatim with the other four substitutions identical to (a). **never batch multiple Goals into one adversary** — isolation is the load-bearing, validated separation. Record the selected and skipped-as-not-at-risk Goals in the sidecar block below. This is the author-side prevention pair: the draft's own chunk DAG is prosecuted for scope/authority/timing parity before it ever reaches the reviewer.
 
 4. **Process findings.**
    - **`brief_conformance_check: passed`** → proceed to Plan-lint and Concern-lint with the in-memory draft.
@@ -515,9 +479,9 @@ The gate runs the same Brief-conformance Prosecutor as the reviewer side — sam
 
    The `brief_conformance_calibration_examples` list grows across cycles: each time the user resolves a MEDIUM HARD finding by adding a Decisions-closure entry that legitimizes the prosecutor's miss, that resolution becomes a negative example passed into a later clean-slate re-author's `{additional_examples}` substitution. Calibration drifts toward the user's intent over cycles without weakening the gate.
 
-### Why write-side prosecution matters
+### Write-side and reviewer-side gates are complementary
 
-The reviewer's Stage 1.5 catches trespasses after the draft is on disk. The author's gate prevents them at draft time. The two gates are complementary — without the author gate, every draft pays the full review cost to surface a defect the author could have refused upfront. Without the reviewer gate, a partial-draft override (the user manually adding a chunk after the author refused) goes uncaught. The two gates share one prosecutor implementation, so calibration learned at the author layer transfers to the reviewer layer and vice versa.
+The two gates share one prosecutor implementation, so calibration learned at the author layer transfers to the reviewer layer and vice versa — this gate catches trespasses at draft time; `/engineering-plan-review-v2`'s Stage 1.5 catches what a manual post-refusal edit reintroduces.
 
 ---
 
@@ -554,7 +518,7 @@ On a match, run the carry-forward consultation below BEFORE refusing. If carry-f
 
 If a row matches AND has no applicable carry-forward, the gate is HARD-blocking for that draft. Surface a `CONCERN_GATE_FAILED` blocker naming the offending row(s); the user either decomposes into one-concern siblings (which forces an aligned update of the chunk index, dependency graph, brief-mapping table, and decisions-closure entries — partial fixes are not allowed) or records an explicit `## Decisions closure` row arbitrating the bundle, citing a `decisions.md` entry with `bound` status, so the arbitration carries forward deterministically.
 
-### Patterns NOT enforced by this gate
+### Patterns not enforced by this gate
 
 Four syntactic patterns stay out of this gate: ` AND ` conjunctions, three+ comma-separated noun phrases, `+ <noun> + <noun>` separators, and ≥2 independent clauses. Each fires constantly on legitimate one-concern prose:
 
@@ -562,7 +526,7 @@ Four syntactic patterns stay out of this gate: ` AND ` conjunctions, three+ comm
 - "Add fieldA, fieldB, fieldC to the User model" is one schema change with three named columns.
 - "Schema migration: drop column X; backfill column Y; add index Z" describes one mechanical change with three named ripples.
 
-Concern judgment for these cases is semantic, not syntactic. The ai-development persona evaluates every chunk-index row in Self-prosecution with the **halved-work test**: "if you halved the work this chunk row implies, would the other half still be a coherent shippable thing?" If yes → multi-concern, surface a finding. If no → one concern, proceed. The persona runs on every chunk row regardless of pattern matches; explicit syntactic detection is not needed because the persona reads the actual draft and judges semantically.
+Concern judgment for these cases is semantic, not syntactic. Apply the **halved-work test** to each row while drafting: "if you halved the work this chunk row implies, would the other half still be a coherent shippable thing?" `/engineering-plan-review-v2` runs it independently on every row.
 
 ### Concern-lint carry-forward consultation
 
@@ -571,7 +535,7 @@ Run this only on a refusal-pattern match. It produces a deterministic decision: 
 1. **Engineering-plan reviewer state.** Read `~/.claude/cache/review-state/<slug>.json` — `<slug>` per § Sidecar location, so a tracked feature consults its own track's state. In `recently_resolved_blockers`, find an entry where ALL of:
    - `path_or_section` substring-matches one of: the chunk slug; the chunk-index row's verbatim description; or `chunk-index row N` where N is the row's index position.
    - `blocker_class_when_resolved` is one of `CONCERN_GATE_FAILED`, `CHUNK_BUNDLE`, `MULTI_CONCERN`, `CONCERN_FACTORING` — OR the entry's `summary` field contains both a concern-family keyword (`bundle`, `concern`, `factoring`) and a resolution-direction keyword (`accept`, `bound`, `keep`, `retain`, `reaffirm`).
-   - `carry_forward_until_round >= current_invocation_number` (cross-side number-line mapping per `_author-common/self-prosecution-protocol.md`).
+   - `carry_forward_until_round >= current_invocation_number` (cross-side number-line mapping per `_author-common/principles.md` § Author invocation vs reviewer round).
 
 2. **Engineering-plan-author state.** Read this skill's own sidecar `~/.claude/cache/author-state/<slug>.json` (same `<slug>`). Apply the same three-condition match against ITS `recently_resolved_blockers`.
 
@@ -579,11 +543,11 @@ Run this only on a refusal-pattern match. It produces a deterministic decision: 
    - The `Decision` column substring-matches the chunk slug or the row's verbatim description.
    - The `Resolution` column starts with `bound` (case-insensitive), AND if the row cites a `decisions.md` entry, that entry is still Active-bound — not `superseded`/`obsolete` (a stale EP row citing a since-retired decision does not carry forward; per `~/.claude/skills/_review-common/principles.md` § What counts as a bound entry).
    - The `Resolution` column contains a concern-family keyword (`bundle`, `multi-concern`, `mutually load-bearing`, `transactional invariant`, `theme-unified`).
-   - **Scope coverage (HARD).** The bound decision must cover the SAME concerns the flagged row enumerates, not merely share a concern-family keyword. Identify the matched bundle's local scope: extract the parenthetical or "+"-separated list immediately containing the matched `bundle` / `bundling` / `N-concern` keyword. Tokenize that local scope into component noun phrases (split on `+`, `;`, ` AND `, ` plus `). For each component, the bound decision's `Resolution` column must name a substring match OR cite a sibling `decisions.md` entry by date that does. If any component is unmatched, source 3 does NOT carry forward — even if every other condition passes. Record `concern_lint_carry_forward_log[*].scope_coverage` with `components_matched: [...]` and `components_unmatched: [...]` so the failure path names which concerns the bound decision left uncovered.
+   - **Scope coverage (HARD).** The bound decision must cover the SAME concerns the flagged row enumerates, not merely share a concern-family keyword. Identify the matched bundle's local scope: extract the parenthetical or "+"-separated list immediately containing the matched `bundle` / `bundling` / `N-concern` keyword. Tokenize that local scope into component noun phrases (split on `+`, `;`, ` AND `, ` plus `). For each component, the bound decision's `Resolution` column must name a substring match OR cite a sibling `decisions.md` entry by date that does. If any component is unmatched, source 3 does not carry forward — even if every other condition passes. Record `concern_lint_carry_forward_log[*].scope_coverage` with `components_matched: [...]` and `components_unmatched: [...]` so the failure path names which concerns the bound decision left uncovered.
 
 If any source matches AND (when source 3 is the matching source) scope coverage passes, set `concern_lint_status: "carried_forward"` for the matched bundle's **local scope only**, append a `concern_lint_carry_forward_log` entry naming the source, blocker id (when applicable), `carry_forward_until_round`, the user's decision verbatim, AND the scope-coverage component list. Then run the residual-scope check below before declaring the row clean.
 
-**Residual-scope check (MANDATORY, runs after any carry-forward).** A successful carry-forward dismisses ONLY the matched bundle's local scope, not the entire row. After recording the carry-forward, rescan the row description for additional self-disclosure pattern matches that sit OUTSIDE the matched scope. For each additional match, repeat the three-source consultation independently. The row passes only when every self-disclosure match in the row has its own carry-forward path. A row containing one bound bundle and N residual unbound concerns refuses with `CONCERN_GATE_FAILED` naming the residual concerns — a single `decisions.md` row covering one component cannot dismiss a row enumerating N components. This is the leak a keyword-only match admits: a decisions row binding "retirement-protocol bundle" carries forward only the retirement-protocol bundle, not the surrounding marker-infra + walker + registry concerns the same chunk row enumerates alongside it.
+**Residual-scope check (runs after any carry-forward).** A successful carry-forward dismisses only the matched bundle's local scope, not the entire row. After recording the carry-forward, rescan the row description for additional self-disclosure pattern matches that sit OUTSIDE the matched scope. For each additional match, repeat the three-source consultation independently. The row passes only when every self-disclosure match in the row has its own carry-forward path. A row containing one bound bundle and N residual unbound concerns refuses with `CONCERN_GATE_FAILED` naming the residual concerns — a single `decisions.md` row covering one component cannot dismiss a row enumerating N components. This is the leak a keyword-only match admits: a decisions row binding "retirement-protocol bundle" carries forward only the retirement-protocol bundle, not the surrounding marker-infra + walker + registry concerns the same chunk row enumerates alongside it.
 
 If no source matches (or residual-scope fails), refuse with `CONCERN_GATE_FAILED`. The verdict surfaces three actionable resolutions: rewrite the chunk-index row description to single-concern phrasing citing the decision (preferred); add an explicit `## Decisions closure` row arbitrating the bundle WITH scope coverage of every component; or re-run `/engineering-plan-review-v2` to record the arbitration in the reviewer state's `recently_resolved_blockers`.
 
@@ -591,7 +555,7 @@ If no source matches (or residual-scope fails), refuse with `CONCERN_GATE_FAILED
 
 ## Feature-surface estimator gate
 
-Runs immediately after the Chunk-surface estimator (whose per-row counts it aggregates), per `~/.claude/skills/_review-common/feature-surface-gate.md` § Feature-surface estimator. Deterministic, no LLM: compute `chunk_count`, `dag_depth`, `cross_chunk_contract_total` (sum of per-row counts), and `open_decision_count` over the whole draft. ANY breach (`chunk_count >= 10`, `dag_depth >= 5`, `cross_chunk_contract_total >= 12`, `open_decision_count >= 6`) files `FEATURE_SURFACE_EXCESS` (HIGH on ≥ 2 sub-metrics, MEDIUM on 1) → partial-draft with the split proposal (spawn the split-proposal agent, `model: "sonnet"`, per the gate file) unless a bound size-acceptance row per the gate file's § Acceptance suppresses (residual-scope: re-fires on ≥ 25% growth past accepted values or an added Goal). Record the four sub-metrics as `feature_surface` in the sidecar regardless of verdict. This is the layer-above analog of the Chunk-surface estimator: that gate asks "is this row chunk-sized"; this one asks "is this DAG feature-sized or is it several features wearing one brief."
+Runs immediately after the Chunk-surface estimator (whose per-row counts it aggregates), per `~/.claude/skills/_review-common/feature-surface-gate.md` § Feature-surface estimator. Deterministic, no LLM: compute `chunk_count` (recorded only, never a trigger), `dag_depth`, `cross_chunk_contract_total` (sum of per-row counts), and `open_decision_count` over the whole draft. ANY breach (`dag_depth >= 5`, `cross_chunk_contract_total >= 12`, `open_decision_count >= 6`) files `FEATURE_SURFACE_EXCESS` (HIGH on ≥ 2 sub-metrics, MEDIUM on 1) → partial-draft with the split proposal (spawn the split-proposal agent, `model: "sonnet"`, per the gate file) unless a bound size-acceptance row per the gate file's § Acceptance suppresses (residual-scope: re-fires on ≥ 25% growth past accepted values or an added Goal). Record the four sub-metrics as `feature_surface` in the sidecar regardless of verdict. This is the layer-above analog of the Chunk-surface estimator: that gate asks "is this row chunk-sized"; this one asks "is this DAG feature-sized or is it several features wearing one brief."
 
 ## Chunk-surface estimator gate
 
@@ -625,7 +589,7 @@ The `CHUNK_SURFACE_EXCESS` finding names:
 
 ### Carry-forward exemption
 
-`CHUNK_SURFACE_EXCESS` is NOT subject to Concern-lint's three-source carry-forward consultation. Surface excess is a structural property of the row, not a concern-bundling question; a `decisions.md` row binding *what* the chunk does cannot bind *how much*. Surface excess requires a dedicated arbitration row or row decomposition. The reviewer skill mirrors this carve-out — a `decisions.md` entry covering one component does not retract a `CHUNK_SURFACE_EXCESS` blocker.
+`CHUNK_SURFACE_EXCESS` is not subject to Concern-lint's three-source carry-forward consultation. Surface excess is a structural property of the row, not a concern-bundling question; a `decisions.md` row binding *what* the chunk does cannot bind *how much*. Surface excess requires a dedicated arbitration row or row decomposition. The reviewer skill mirrors this carve-out — a `decisions.md` entry covering one component does not retract a `CHUNK_SURFACE_EXCESS` blocker.
 
 ### Sidecar additions
 
@@ -666,21 +630,11 @@ Sidecar audit log includes the full claim-by-claim breakdown.
 
 ---
 
-## Self-prosecution and imagined-implementer
+## Imagined-implementer and emission
 
-### Persona prosecution
+Persona prosecution runs in `/engineering-plan-review-v2`'s fresh-context tribunal, not here. Brief drift is covered here by the Brief-conformance gate.
 
-Spawn five persona agents in parallel using the template in `_author-common/self-prosecution-protocol.md`:
-
-- **architecture** — system-shape coherence, hidden dependencies, false parallelism, factoring.
-- **ai-development** — chunk discipline, plan-quality at engineering-plan layer, DAG cycles, position-encoded slugs.
-- **product** — brief drift, Goal mapping, Non-goal enforcement, scope creep.
-- **backend** — schema-additions correctness, GraphQL-operation introductions, decisions-closure on backend wiring.
-- **testing** — `Verified by` columns, gate-test coverage, chunk-internal-detail leakage in test references.
-
-Active critical pairs: universal pairs + engineering-plan-specific pairs (`P-EP-IMPL-DETAIL`, `P-EP-BRIEF-GOALS`, `P-EP-VERIFIED-BY`, `P-EP-RISK-DEPTH`, `P-EP-DECISION-LOC`).
-
-### Imagined-Implementer dry-run (after personas return)
+### Imagined-Implementer dry-run
 
 Author skills mirror the reviewer's `imagined_implementer` pass — but at write time, with stronger consequences (the verdict gate uses it).
 
@@ -700,7 +654,7 @@ The verdict gate uses this:
 - **APPROVED** ⇔ shape-correct AND `imagined_implementer.verdict == not_implementable` (one or more `IMPLEMENTABILITY_GAP`s remain — the engineering plan is fine, but per-chunk authoring is blocked until the user binds the gaps).
 - **NEEDS_USER_INPUT** ⇔ anything else.
 
-### No-annexation check (chunk grain; runs after the dry-run, before consolidation)
+### No-annexation check (chunk grain; runs after the dry-run)
 
 Mechanical, and it runs only when a parent spec carrying `## Decomposition` resolved at Source ingest. Where the Coverage table exists, test every chunk-index row against it — the same check `/brief-author` runs one layer up, at chunk grain instead of Goal grain.
 
@@ -738,13 +692,6 @@ Do not widen the plan to absorb the unit and do not drop the chunk — which of 
 **Contradictions found:** Class A <n>; Class B <n>; boundary <n>
 **No-annexation:** not_applicable | clean | <N> claims
 
-## Self-prosecution
-**Personas:** architecture, ai-development, product, backend, testing
-**Premise interrogation:** <per-persona pass/fail>
-**Standard findings:** <N total>; <by tier+severity>
-**Post-fix premise verification:** <P claims rewritten; Q falsified> → <FIX_INTRODUCED_PREMISE_INVERSION count>
-**Carry-forward consultation:** <skipped because cold | M recently-resolved blockers cross-checked, R re-prosecutions auto-retracted>
-
 ## Imagined-Implementer dry-run
 **Chunk attempted:** `<slug>`
 **Verdict:** implementable | not_implementable
@@ -754,7 +701,6 @@ Do not widen the plan to absorb the unit and do not drop the chunk — which of 
 **CLOSED** | **APPROVED** | **NEEDS_USER_INPUT** | **DRAFT_EMITTED**
 
 ### Blockers (if NEEDS_USER_INPUT)
-- [STABLE_DISAGREEMENT] <span> — <one-line>
 - [OPEN_QUESTION] <span> — <one-line>
 - [FIX_INTRODUCED_PREMISE_INVERSION] <span> — <one-line>
 - [STRUCTURAL_LINT_FAILED] <plan-lint defect> — <one-line>
@@ -767,7 +713,6 @@ Do not widen the plan to absorb the unit and do not drop the chunk — which of 
 - [FEATURE_SURFACE_EXCESS] <the DAG> — <one-line; the breached sub-metrics and the split proposal>
 - [BRIEF_AMENDMENT_NEEDED] <gap> — <one-line; the defect is the brief's own>
 - [SPEC_AMENDMENT_NEEDED] <gap> — <one-line; the contradiction originates in the spec — routed to `/spec-author`>
-- [UNCORROBORATED_RESET] <span> — <one-line>
 
 ### Implementability gaps (if APPROVED)
 - <decision name>: <severity_test>; <where it must be bound>
@@ -782,13 +727,13 @@ Do not widen the plan to absorb the unit and do not drop the chunk — which of 
   - Authoring mode is `ship` (not `--draft`).
   - Plan-lint PASS, Concern-lint PASS or CARRIED_FORWARD, Chunk-surface estimator PASS for every row, Imagined-Implementer verdict `implementable`.
   - Tier-1 weight = 0; Tier-2 weight ≤ 4 (polish floor).
-  - No `BRIEF_NONGOAL_TRESPASS`, `BRIEF_GOAL_UNDELIVERED`, `SURFACE_PARITY_GAP`, `GOAL_VERIFICATION_GAP`, `BRIEF_AMENDMENT_NEEDED`, `SPEC_AMENDMENT_NEEDED`, `CONCERN_GATE_FAILED`, `CHUNK_SURFACE_EXCESS`, `FEATURE_SURFACE_EXCESS`, `STABLE_DISAGREEMENT`, `OPEN_QUESTION`, `IMPLEMENTABILITY_GAP`, `UNCORROBORATED_RESET`, `STRUCTURAL_LINT_FAILED`, `FIX_INTRODUCED_PREMISE_INVERSION`, `REPO_STATE_DRIFT`.
+  - No `BRIEF_NONGOAL_TRESPASS`, `BRIEF_GOAL_UNDELIVERED`, `SURFACE_PARITY_GAP`, `GOAL_VERIFICATION_GAP`, `BRIEF_AMENDMENT_NEEDED`, `SPEC_AMENDMENT_NEEDED`, `CONCERN_GATE_FAILED`, `CHUNK_SURFACE_EXCESS`, `FEATURE_SURFACE_EXCESS`, `OPEN_QUESTION`, `IMPLEMENTABILITY_GAP`, `STRUCTURAL_LINT_FAILED`, `FIX_INTRODUCED_PREMISE_INVERSION`, `REPO_STATE_DRIFT`.
 
-- **APPROVED** ⇔ shape-correct (Plan-lint PASS, Concern-lint PASS or CARRIED_FORWARD, Chunk-surface estimator PASS for every row, no other blockers above) AND `imagined_implementer.verdict == not_implementable` AND one or more `IMPLEMENTABILITY_GAP` findings remain. Per-chunk plan authoring is **NOT** unblocked at APPROVED; the session agent binds the gaps via `decisions.md` and marks the plan CLOSED — the author is not re-invoked — before chunk authoring can begin.
+- **APPROVED** ⇔ shape-correct (Plan-lint PASS, Concern-lint PASS or CARRIED_FORWARD, Chunk-surface estimator PASS for every row, no other blockers above) AND `imagined_implementer.verdict == not_implementable` AND one or more `IMPLEMENTABILITY_GAP` findings remain. Per-chunk plan authoring is **not** unblocked at APPROVED; the session agent binds the gaps via `decisions.md` and marks the plan CLOSED — the author is not re-invoked — before chunk authoring can begin.
 
-- **NEEDS_USER_INPUT** ⇔ authoring mode is `ship` AND any blocker class above (other than IMPLEMENTABILITY_GAP) fires. Concern-lint failures with no applicable carry-forward fall here as `CONCERN_GATE_FAILED`; chunk-surface estimator threshold breaches fall here as `CHUNK_SURFACE_EXCESS` (NOT subject to concern-lint carry-forward; surface excess requires its own dedicated arbitration row or row decomposition).
+- **NEEDS_USER_INPUT** ⇔ authoring mode is `ship` AND any blocker class above (other than IMPLEMENTABILITY_GAP) fires. Concern-lint failures with no applicable carry-forward fall here as `CONCERN_GATE_FAILED`; chunk-surface estimator threshold breaches fall here as `CHUNK_SURFACE_EXCESS` (not subject to concern-lint carry-forward; surface excess requires its own dedicated arbitration row or row decomposition).
 
-- **DRAFT_EMITTED** ⇔ authoring mode is `--draft` (Plan-lint, Concern-lint, Ground-truth audit, and Self-prosecution skipped). Disk write proceeds with NO `Status:` frontmatter; the sidecar records `authoring_mode: "draft"` as the load-bearing draft signal. Per-chunk plan authoring is gated on the engineering plan being CLOSED, so a DRAFT_EMITTED engineering plan does NOT unblock `/plan-author` — authoring without `--draft` produces a hardened plan first; the author is not re-run to harden an existing `--draft` artifact.
+- **DRAFT_EMITTED** ⇔ authoring mode is `--draft` (Plan-lint, Concern-lint, Ground-truth audit, and Imagined-implementer skipped). Disk write proceeds with NO `Status:` frontmatter; the sidecar records `authoring_mode: "draft"` as the load-bearing draft signal. Per-chunk plan authoring is gated on the engineering plan being CLOSED, so a DRAFT_EMITTED engineering plan does not unblock `/plan-author` — authoring without `--draft` produces a hardened plan first; the author is not re-run to harden an existing `--draft` artifact.
 
 ### Pending-blockers section (NEEDS_USER_INPUT mode)
 
@@ -806,26 +751,26 @@ On NEEDS_USER_INPUT, the on-disk engineering plan gets two additions beyond the 
    - ...
    ```
 
-Once the session agent has applied every resolution, it removes the entire `## Pending blockers` section AND its HTML comment, AND the `Status: needs-user-input` line (a resolved plan carries no `Status:` field). While any blocker remains unresolved, the `## Pending blockers` section keeps only the still-open blockers (resolved ones drop out as they land — stale blockers don't accumulate) and the `Status: needs-user-input` line stays. IMPLEMENTABILITY_GAP findings, which gate CLOSED but not APPROVED, do NOT appear in `## Pending blockers` — they live in the engineering-plan body's Decisions-closure table where they belong.
+Once the session agent has applied every resolution, it removes the entire `## Pending blockers` section AND its HTML comment, AND the `Status: needs-user-input` line (a resolved plan carries no `Status:` field). While any blocker remains unresolved, the `## Pending blockers` section keeps only the still-open blockers (resolved ones drop out as they land — stale blockers don't accumulate) and the `Status: needs-user-input` line stays. IMPLEMENTABILITY_GAP findings, which gate CLOSED but not APPROVED, do not appear in `## Pending blockers` — they live in the engineering-plan body's Decisions-closure table where they belong.
 
 ---
 
 ## Hard rules
 
-- **Stage order is fixed.** State load, then Engineering-plan-worktree provisioning (a no-op only under its own listed conditions), then Source ingest, then Draft. Plan-lint before Concern-lint. Concern-lint before Ground-truth audit. Ground-truth audit before Self-prosecution and imagined-implementer. All before emission. `--draft` skips Plan-lint, Concern-lint, Ground-truth audit, and Self-prosecution.
+- **Stage order is fixed.** State load, then Engineering-plan-worktree provisioning (a no-op only under its own listed conditions), then Source ingest, then Draft. Plan-lint before Concern-lint. Concern-lint before Ground-truth audit. Ground-truth audit before Imagined-implementer and emission. `--draft` skips Plan-lint, Concern-lint, Ground-truth audit, and Imagined-implementer.
 - **Brief is HARD-blocking.** No brief.md → skill refuses to run.
 - **Plan-lint is HARD-blocking.** Failures must be fixed in-loop or surfaced as `STRUCTURAL_LINT_FAILED`; the draft cannot reach Concern-lint with structural defects.
-- **Concern-lint is HARD-blocking unless carry-forward applies.** Triggered only by self-disclosed bundling in chunk-index row descriptions (`\bN-concern\b`, `\bbundle\b`, `\bbundling\b`). The draft cannot reach Ground-truth audit with unsalvaged self-disclosed bundled rows. Catching at this layer prevents the cascade into multi-concern chunk plans. Other concern judgments (genuine bundling that the row description doesn't self-disclose) are handled semantically by the ai-development persona's halved-work test in Self-prosecution, NOT by this gate.
+- **Concern-lint is HARD-blocking unless carry-forward applies.** Triggered only by self-disclosed bundling in chunk-index row descriptions (`\bN-concern\b`, `\bbundle\b`, `\bbundling\b`). The draft cannot reach Ground-truth audit with unsalvaged self-disclosed bundled rows. Catching at this layer prevents the cascade into multi-concern chunk plans. Other concern judgments (genuine bundling that the row description doesn't self-disclose) are handled semantically by `/engineering-plan-review-v2`'s halved-work test, not by this gate.
 - **Imagined-Implementer is mandatory in `ship` mode.** It is the load-bearing gate between APPROVED and CLOSED.
-- **Disk-write semantics by verdict:** CLOSED and APPROVED write the engineering plan with NO `Status:` frontmatter (the binary-Status convention reserves `Status:` for the mid-cycle signal only); NEEDS_USER_INPUT writes the partially-improved in-memory draft with frontmatter `Status: needs-user-input` AND an inline `## Pending blockers` section listing each unresolved finding verbatim from the verdict (the user fixes the blockers and the session agent applies the resolutions directly, then clears the `Status:` line — the author is not re-invoked); DRAFT_EMITTED writes with NO `Status:` frontmatter; the sidecar's `authoring_mode: "draft"` is the load-bearing draft signal that downstream skills consult. Sidecar persists in all cases. The reviewer skill `/engineering-plan-review-v2` refuses to run against `Status: needs-user-input` artifacts — the partial draft is mid-cycle by design and not yet a candidate for prosecution. **After a CLOSED or APPROVED first draft, the next step is to run `/engineering-plan-review-v2`.**
+- **Disk-write semantics by verdict** — per § Verdict gates and § Pending-blockers section above. Sidecar persists in all cases. `/engineering-plan-review-v2` refuses to run against `Status: needs-user-input` artifacts. **After a CLOSED or APPROVED first draft, the next step is to run `/engineering-plan-review-v2`.**
 - **Sidecar always written.** Every invocation, every verdict.
 - **Chunk-internal detail prohibition.** A draft that names test files, exact regex patterns, single-file function names in the engineering-plan body (outside of the sidecar's `introduced_identifiers` for cross-chunk contracts) is rejected by the architecture+ai-development persona prosecution.
 - **Decisions-closure completeness.** Every cross-chunk wiring decision the chunks reference must appear in the decisions-closure table. A reference without a closure entry is `IMPLEMENTABILITY_GAP`.
-- **The parent spec's bound decisions bind here too.** An Active `Status: bound` entry in the parent spec's decisions logs — `specs/<slug>/decisions.md` and the shared `specs/decisions.md`, nearest first — settles which briefs exist and where the boundary between two of them sits, and it is never re-litigated at this layer. A chunk placement that contradicts one is a blocker — `OPEN_QUESTION` naming the entry and the chunk that crossed it, for `/spec-author` to re-cut — never a placement the draft argues its way into. A *fix* that moves a bound boundary is `FIX_INTRODUCED_PREMISE_INVERSION` unless the director explicitly re-cut upstream first. The check has a verdict surface: `bound_decisions_consulted` counts both logs alongside the feature's own, and the boundary-contradiction count sits with the Class A / Class B counters, so a run that skipped the read is visible. Whether the logs bind at all is decided by file presence and by the decomposition: no `**Spec:**` header resolving to a real spec, no log beside that spec, or a spec carrying no `## Decomposition`, and the rule is a no-op.
+- **The parent spec's bound decisions bind here too** — the "Boundary contradiction" case in the class-aware rule above. `bound_decisions_consulted` in the verdict's Ground-truth audit block counts both spec logs alongside the feature's own, so a run that skipped the read is visible.
 - **Amendments route upward one layer at a time.** Before filing `BRIEF_AMENDMENT_NEEDED`, ask where the contradiction actually originates. A defect that is genuinely the brief's own — a Goal it under-specifies, a Non-goal it should carry, a cohort it invented — keeps the brief class. A contradiction originating **upstream of the brief** — in the parent spec's `## Decomposition` (a seam, a Coverage assignment, a scope stub) or in the spec's prose — files `SPEC_AMENDMENT_NEEDED` routed to `/spec-author` instead, because amending the brief there papers over the layer that actually owes the change and the next brief cut from the same spec inherits the same contradiction. Never escalate past the spec: a contradiction whose root is a vision-layer rule reaches vision through the spec machinery (`/spec-author` files `VISION_AMENDMENT_NEEDED`), never from this layer.
 - **No banned content.** Same prohibited categories as `/brief-author` (addendum, review attribution, historical comparison, persona-attribution headers).
 - **Carry-forward respect.** Re-introducing a chunk the user removed in a prior invocation, or re-opening a decision the user closed, is `FIX_INTRODUCED_PREMISE_INVERSION`.
-- **Drafted prose must not contradict bound `decisions.md` entries — class-aware.** Before emitting the in-memory draft to Plan-lint, scan every section (Brief mapping, Architecture summary, Decisions closure, Invariants, Field Precedence, Cost & Capacity, Operator-facing budgets, Chunk-index descriptions, Manual gates, Dependency graph, Risks/unknowns, Rollout plan, Out of scope) for prose contradicting any `Status: bound` entry in `features/<feature>/decisions.md` **or in the parent spec's decisions logs** — `specs/<slug>/decisions.md` and the shared `specs/decisions.md`, nearest first (only Active-section `Status: bound` entries — a `superseded`/`obsolete` entry in the `## Archived` tail does not force a rewrite; per `~/.claude/skills/_review-common/principles.md` § What counts as a bound entry). Per `_review-common/principles.md` § Cross-artifact authority order, the rule is class-aware. **Class B contradictions** (bound wiring decision contradicts the draft on a file path / schema column / module ownership / transaction boundary): bound decision wins — rewrite the draft to match, OR surface as `OPEN_QUESTION` if the contradiction is a discovery. **Class A contradictions** (the draft asserts something a brief Goal or Non-goal forbids, even if a bound decision separately committed to it): the **brief wins** — refuse to emit the section and surface as `BRIEF_NONGOAL_TRESPASS`. The bound decision itself is the defect; do not silently align with it. The verdict template's `Ground-truth audit` block records `bound_decisions_consulted` across the feature log and both spec logs, alongside the Class A, Class B, and boundary contradiction counts, so missing this step is visible. The Brief-conformance gate (which spawns the Brief-conformance Prosecutor) is the proactive write-side pair for Class A; the Self-prosecution carry-forward Priority 1 auto-retract handles persona findings reactively.
+- **Drafted prose must not contradict bound decisions — class-aware.** Full procedure in § Draft → Drafting rules → "Drafted prose must not contradict bound decisions — class-aware." above; enforced by the pre-emission scan there. The verdict template's `Ground-truth audit` block records `bound_decisions_consulted` across the feature log and both spec logs, alongside the Class A, Class B, and boundary contradiction counts, so missing this step is visible.
 
 ---
 
@@ -855,17 +800,15 @@ Once the session agent has applied every resolution, it removes the entire `## P
 
 **Concern-lint refusal pattern matches a row, but the user has arbitrated the bundle elsewhere:** The carry-forward consultation handles this. If a matching `recently_resolved_blockers` entry (in either the engineering-plan reviewer state or this skill's own author state) is in carry-forward window, OR an explicit `## Decisions closure` row is `bound` and contains a concern-family keyword, the row's outcome is `carried_forward`. Otherwise the gate refuses with `CONCERN_GATE_FAILED` and the verdict prose names the three resolution paths (chunk-index rewrite, decisions-closure row, reviewer re-run).
 
-**Imagined-Implementer surfaces gaps but persona prosecution all PASS:** Verdict is APPROVED (shape-correct, decisions undecided). The session agent binds the gaps in `decisions.md` and marks the plan CLOSED once every gap is bound — the author is not re-invoked.
+**Imagined-Implementer surfaces gaps but every other gate passes:** Verdict is APPROVED (shape-correct, decisions undecided). The session agent binds the gaps in `decisions.md` and marks the plan CLOSED once every gap is bound — the author is not re-invoked.
 
-**Persona finds an UNCORROBORATED_RESET:** Per `_review-common/blocker-classes.md`, RESET findings need 2-persona corroboration OR 1 persona + verbatim CLAUDE.md / project-memory contradiction. Single-persona uncorroborated resets are reclassified to CRITICAL HARD findings. Surface to user; do not auto-resolve.
-
-**`--draft` mode:** Plan-lint, Concern-lint, Ground-truth audit, and Self-prosecution + Imagined-Implementer are skipped; sidecar marked `authoring_mode: "draft"` and `verdict: "DRAFT_EMITTED"`; engineering-plan written to disk with NO `Status:` frontmatter. The sidecar's `authoring_mode: "draft"` field is the load-bearing draft signal that `/engineering-plan-review-v2` consults. Per-chunk plan authoring (`/plan-author`) is gated on the engineering-plan-author sidecar's verdict being `CLOSED`, so `DRAFT_EMITTED` does NOT unblock `/plan-author` — authoring without `--draft` produces a hardened plan (Imagined-Implementer runs and surfaces IMPLEMENTABILITY_GAPs); the session agent then binds any gaps in `decisions.md` and marks the plan CLOSED before chunk authoring. The author is not re-run to harden or to close.
+**`--draft` mode:** Plan-lint, Concern-lint, Ground-truth audit, and Imagined-Implementer are skipped; sidecar marked `authoring_mode: "draft"` and `verdict: "DRAFT_EMITTED"`; engineering-plan written to disk with NO `Status:` frontmatter. The sidecar's `authoring_mode: "draft"` field is the load-bearing draft signal that `/engineering-plan-review-v2` consults. Per-chunk plan authoring (`/plan-author`) is gated on the engineering-plan-author sidecar's verdict being `CLOSED`, so `DRAFT_EMITTED` does not unblock `/plan-author` — authoring without `--draft` produces a hardened plan (Imagined-Implementer runs and surfaces IMPLEMENTABILITY_GAPs); the session agent then binds any gaps in `decisions.md` and marks the plan CLOSED before chunk authoring. The author is not re-run to harden or to close.
 
 ---
 
 ## Relationship to sister skills
 
 - **Upstream: `/brief-author`.** The engineering-plan-author reads the brief and the brief-author sidecar. A brief layer change cascades; warm-mode carry-forward includes the brief-side `recently_resolved_blockers`.
-- **Above the brief: `/spec-author` and `/spec-review`.** They own the parent spec, its `## Decomposition`, and its decisions logs. Grounding here stays parental — the engineering plan is grounded in its brief and never reads `vision.md` — but the spec reaches this layer through the brief's `**Spec:**` header on three channels: the Coverage table the no-annexation check tests chunks against, the seam predicates that place a boundary-adjacent chunk, and the Active `Status: bound` boundary calls in its decisions logs, which bind **transitively** here and are never re-litigated. A boundary this plan cannot honor, and any contradiction originating in the spec rather than in the brief, goes back to that pair as `OPEN_QUESTION` / `SPEC_AMENDMENT_NEEDED`. This skill never edits the spec or its logs, and never routes past the spec to vision.
-- **Downstream: `/plan-author`.** The engineering-plan-author's CLOSED verdict unblocks per-chunk plan authoring. APPROVED does NOT (per the three-state semantic).
-- **Reviewer: `/engineering-plan-review-v2`.** The immediate next step after this author's first draft. Its `recently_resolved_blockers` are warm-mode constraints here. Author-side findings that match a reviewer-side blocker class share the class (BRIEF_NONGOAL_TRESPASS, BRIEF_GOAL_UNDELIVERED, SURFACE_PARITY_GAP, GOAL_VERIFICATION_GAP, BRIEF_AMENDMENT_NEEDED, SPEC_AMENDMENT_NEEDED, CHUNK_SURFACE_EXCESS, FEATURE_SURFACE_EXCESS, IMPLEMENTABILITY_GAP, UNCORROBORATED_RESET, STABLE_DISAGREEMENT, OPEN_QUESTION, FIX_INTRODUCED_PREMISE_INVERSION, STRUCTURAL_LINT_FAILED, REPO_STATE_DRIFT), so the two gates exclude the same set.
+- **Above the brief: `/spec-author` and `/spec-review`.** They own the parent spec, its `## Decomposition`, and its decisions logs. The engineering plan is grounded in its brief and never reads `vision.md`; the spec reaches this layer only through the brief's `**Spec:**` header — the Coverage table, the seam predicates, and the Active `Status: bound` boundary calls, which bind transitively and are never re-litigated. A boundary this plan cannot honor goes back to that pair as `OPEN_QUESTION` / `SPEC_AMENDMENT_NEEDED`. This skill never edits the spec or its logs.
+- **Downstream: `/plan-author`.** The engineering-plan-author's CLOSED verdict unblocks per-chunk plan authoring. APPROVED does not.
+- **Reviewer: `/engineering-plan-review-v2`.** The immediate next step after this author's first draft. Its `recently_resolved_blockers` are warm-mode constraints here; the reviewer adds the persona-only classes `STABLE_DISAGREEMENT` and `UNCORROBORATED_RESET` on top of the classes this skill already files.

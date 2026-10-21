@@ -200,7 +200,7 @@ For each such gap, identify the **specific question** that, when answered, would
 After researching all decisions, gather all such questions into a single up-front batch. Surface them to the user **before** rendering any solutions:
 
 ```
-I need answers to N questions before I can recommend solutions at ≥95% confidence on every decision.
+I need answers to N questions before I can recommend a solution I'm sure of for every decision.
 
 1. [Decision <index>] <concrete question>?
    Options: <A>, <B>, <C> (if discrete) — or open-ended if not.
@@ -223,7 +223,7 @@ The output is the header plus per-decision blocks in dependency order (or in the
 ```
 # Recommended solutions: <plain-language source identifier>
 
-**N decisions settled.** <if any flagged residuals: "K aren't fully settled — each says below what's still open."> <if any retraction candidates: "Plus M items the situation has moved past — re-run /<source-skill> to clear them.">
+**N decisions settled.** <if any flagged residuals: "K aren't fully settled. Each block below says what's still open."> <if any retraction candidates: "Plus M items the situation has moved past. Re-run /<source-skill> to clear them.">
 
 ---
 ```
@@ -243,7 +243,7 @@ Each decision is a self-contained block. The format extends `/explain-blockers`'
 
 **Why:** [one sentence. Lead with what accepting this commits the user to (the user-stake sentence from condition 6). Add a single clause on the dominant axis if the stake doesn't carry it alone.]
 
-**Verification:** [one line, plain language: what was checked and what it showed. Say "I confirmed X is still true in the code / the spec says Y / the decision log has nothing against it / the installed version of <library> does Z". The six confidence conditions are the internal checklist — never render their names. If the fix needs an upstream doc changed first, say which doc in plain words.]
+**Verification:** [what was checked and what it showed, one short sentence per thing checked, not one packed line. Like: "I confirmed X is still true in the code. The spec says Y. The decision log has nothing against it. The installed version of <library> does Z." Never render the names of the six confidence conditions. If the fix needs an upstream doc changed first, say which doc in plain words.]
 
 **Also resolves:** [linked blockers, one short phrase each, comma-separated. Omit if the cluster is a singleton.]
 ```
@@ -257,9 +257,9 @@ Each decision is a self-contained block. The format extends `/explain-blockers`'
 
 **Apply:** In the watchlist-removal logic, move the trigger from the tier-pick handler to the ranking-commit transaction. Wrap removal and ranking-insert in the same Prisma transaction so they succeed or fail together.
 
-**Why:** Accepting this commits you to "abandoned comparison flows do not silently shrink the watchlist" — the spec already calls atomicity out as a hard requirement, so commit-time removal is the only path that doesn't contradict it.
+**Why:** Accepting this means abandoned comparisons never silently shrink the watchlist. The spec makes atomic removal a hard requirement, so commit-time removal is the only path that fits it.
 
-**Verification:** I confirmed the trigger really lives in the tier-pick handler today; the spec says ranking removes from the watchlist atomically; nothing in the decision log conflicts; the installed Prisma version supports the transaction shape.
+**Verification:** I confirmed the trigger lives in the tier-pick handler today. The spec says ranking removes from the watchlist atomically. Nothing in the decision log conflicts. The installed Prisma version supports the transaction shape.
 
 **Also resolves:** the related worry that abandoned comparisons leave the watchlist out of sync.
 ```
@@ -271,7 +271,7 @@ For decisions that carry residual uncertainty (the bar not fully met even after 
 
 **Options:** [...]
 
-**Apply (not fully settled — ~XX% sure):** [the leaning concrete change, with one explicit clause naming the unresolved condition: "Apply <X>; this holds if <Y> is true — I could not verify <Y> from <reason>."]
+**Apply (not fully settled — ~XX% sure):** [the leaning concrete change, then a short sentence naming the unresolved condition: "Apply <X>. This holds only if <Y> is true, and I could not verify <Y> from <reason>."]
 
 **Why:** [as normal, but call out the unmet condition.]
 
@@ -286,22 +286,32 @@ For retraction-candidate decisions (premise STALE/FALSE), group at the end under
 
 ### Director-language rules
 
-Same baseline as `/explain-blockers` — the user is the director, not the implementer. They do not read source. File paths, line numbers, internal identifier names, `git` commands, and review-machinery vocabulary stay out of the rendered output **except** in two places where engineer-language compression is allowed:
+Same baseline as `/explain-blockers`: the user is the director, not the implementer. They do not read source. Every rendered line follows `~/.claude/CLAUDE.md` § "Talking to the user".
 
-- **The Verification line** — canonical filenames (`schema.prisma`, `decisions.md`, `package.json`), package versions, gate names. Full paths and line numbers are still out. The Verification line is the evidence trail; naming files by their canonical basename is clearer than paraphrasing.
-- **The Apply line, only when the change is a file/function-level edit** — canonical filenames and function/symbol names are allowed when the user can't act without them ("In `watchlistService.removeOnTierPick`, …"). Director-language framing still dominates the sentence; the identifier is the anchor, not the whole line. Full paths and line numbers stay out.
+**Plain, clear, concise — the whole report, every line.** This is the part that keeps slipping. The Apply, Why, and Verification lines are prose the user reads, so they get the full density discipline:
 
-Everywhere else (Options, Why, Also resolves, header, retraction block): plain language. Library names, framework names, features the user named themselves are fine. Internal identifiers only when the user already uses them.
+- One idea per sentence. Under about twenty words. No sentence that needs a second read.
+- No em-dash clauses and no semicolons in prose. A clause that wants one becomes two sentences. (The `Options` line's `A — clause; B — clause` list format is exempt — it is a list, not prose.)
+- No nested parentheticals. One parenthetical per block at most.
+- Lead with the answer. No preamble, no restating the question, no "why it matters" clause the answer already carries.
+- Plain words. "so" not "accordingly", "use" not "leverage", "but" not "however". Cut filler outright: "notably", "crucially", "essentially", "in practice", "that said", "to be clear", "at a high level".
+
+**Engineer-language carve-outs — canonical filenames and identifiers, in two lines only:**
+
+- **The Verification line** — canonical filenames (`schema.prisma`, `decisions.md`, `package.json`), package versions, gate names. Full paths and line numbers stay out. Naming a file by its canonical basename beats paraphrasing it.
+- **The Apply line, only when the change is a file/function-level edit** — canonical filenames and function/symbol names when the user can't act without them ("In `watchlistService.removeOnTierPick`, …"). The identifier is the anchor, not the whole line. Full paths and line numbers stay out.
+
+Everywhere else (Options, Why, Also resolves, header, retraction block): plain language only. Library names, framework names, and features the user named themselves are fine. Internal identifiers only when the user already uses them.
 
 **Banned vocabulary — nowhere in the rendered report, including Verification and Apply.** The review machinery's own words mean nothing to the user and read as noise. Never render: blocker-class labels (`OPEN_QUESTION`, `SURFACE_PARITY_GAP`, any ALL-CAPS class), "blocker class", "premise", "prosecution", "prosecutor", "persona", "carry-forward", "round-memory", "round N", "tier", "HARD"/"SOFT", "sidecar", "state file", "authority order", "verdict", "finding", "retraction", "residual". Say what happened instead: "the review flagged…" not "the persona filed a finding"; "I checked the claim is still true" not "premise CONFIRMED"; "this one's moved past — the code already changed" not "retraction candidate"; "not fully settled" not "residual". A machinery word is allowed only when the user typed it first in this conversation.
 
-**Last pass before rendering.** Reread the whole report as the user: short sentences (about twenty words), one idea each, no abbreviation the report didn't spell out first, no term that needs this skill's definitions to parse. Any sentence that fails gets rewritten in plain words — not deleted, the content stays; only the register changes.
+**Last pass before rendering.** Reread the whole report as the user and cut a third. Every sentence: one idea, under about twenty words, no em-dash clause, no semicolon in prose, no abbreviation the report didn't spell out first, no term that needs this skill's definitions to parse. Any sentence that fails gets rewritten in plain words. The content stays; only the register changes. Concision never deletes a not-fully-settled flag or a retraction item — trim the wording, never the substance.
 
 ---
 
 ## After rendering — offer to apply
 
-Do **not** offer to save the report — it's already in scrollback, and the operator wanted answers, not a file. Instead, after the solution list is rendered, ask the operator once whether to go ahead and apply the fixes. Use `AskUserQuestion` (apply / don't apply). There is no default — wait for the answer.
+Do **not** offer to save the report — it's already in scrollback, and the operator wanted answers, not a file. Instead, after the solution list is rendered, ask the operator once whether to go ahead and apply the fixes — **in plain text, never with the `AskUserQuestion` popup**, which covers the solution list the operator has to read to answer it. Put the apply / don't-apply question on one line just above the verdict banner and end the turn. There is no default — the answer arrives as the operator's next message.
 
 - If **yes**: work each decision in dependency order (top first), making the edits its **Apply** line describes. Only the plan / code / brief / PR change — **state files stay read-only** (`~/.claude/cache/review-state/` and `~/.claude/cache/author-state/` are owned by the source-skill machinery). Skip retraction-cluster items — their resolution is "re-run the source skill", not an edit. For a residual-uncertainty decision, apply its leaning fix only if the operator confirms that specific one; the residual flag means the ≥95% bar wasn't fully met, so don't fold it silently into a blanket "apply all". When the edits land, name the source skill to re-invoke so its round-memory / carry-forward machinery validates them.
 - If **no**: stop. The recommendations stand in scrollback — the operator can ask Claude to apply any of them in a later turn, or re-run the source skill once they're applied.
@@ -325,23 +335,15 @@ The banner's machine vocabulary (`VERDICT`, blocker counts) is exempt from the b
 - **Do not relitigate the v2 / author classification.** If the source classified a blocker as `OPEN_QUESTION`, `STABLE_DISAGREEMENT`, etc., that class is fixed input. Research clarifies the resolution; it does not overturn the class. The single exception is the same as `/explain-blockers`: if verification finds the blocker's premise STALE/FALSE, the blocker becomes a retraction candidate.
 - **Do not fabricate options.** When only one viable resolution exists, write "Single call: …" and stop. Padding with strawmen Option B/C is worse than naming one path cleanly.
 - **Do not pull external docs speculatively.** Use `context7` only when condition 3 of the confidence bar actually requires it. Speculative library lookups inflate the work without raising confidence.
-- **Do not weaken the bar to fit the research.** All six conditions are mandatory. If they can't be cleared, surface the gap — through the user-question batch, through a flagged residual, or through retraction — rather than rounding up.
+- **Do not weaken the bar to fit the research.** All six conditions are mandatory. If they can't be cleared, surface the gap — through the user-question batch, through a flagged residual, or through retraction — rather than rounding up. A 70%-confident path shipped as certain just re-files as the same blocker next round.
 - **Do not multi-round the user-question batch.** One ask, then the report. New unknowns surfaced during the second research pass become flagged residuals on their specific decisions, not a second round of questions.
 - **Do not loop the source review skills.** This skill does not re-invoke `/plan-review-v2`, `/engineering-plan-review-v2`, `/review-pr-v2`, or any author skill. The user re-invokes the source skill themselves after applying resolutions.
 
 ## Failure modes to avoid
 
-- **Settling for "good enough" instead of ≥95%.** The most common failure: research surfaces a 70%-confident path that is "probably right," Claude writes the report, the user applies it, the source skill re-files a similar blocker next round. The whole point of the skill is the bar. If you can't clear it, escalate (user-question batch or residual flag) — do not ship a confidently-framed low-confidence recommendation.
 - **Skipping the up-front question batch.** Writing residual-uncertainty blocks for things the user could have answered in one question. Residuals are for gaps that survive a question (e.g., library behavior is genuinely ambiguous even after user clarifies intent) — not for "I didn't bother asking."
-- **Asking the user mid-rendering.** All user questions are batched up-front, **before** any solution block is rendered. Interrupting the report to ask a clarifying question forces the user to re-load context twice and erodes trust in the skill's planning.
-- **Two-round user questions.** First batch surfaces N questions, user answers, second pass surfaces M more. Don't. New gaps that emerge after the user has answered are residuals, not a second batch.
-- **Engineer-language leakage outside Verification / Apply.** The Verification line and the Apply line are the only carve-outs for canonical filenames and identifier names. The Options / Why / Also-resolves lines stay director-language. Cross-contamination ("file paths everywhere") undoes the rendering discipline.
-- **Machinery vocabulary anywhere in the report.** The filename carve-out above is not a jargon carve-out: "premise CONFIRMED", class labels, "prosecution", "residual" and the rest of the banned list are out even on Verification/Apply lines. If a line only makes sense to someone who has read this skill, it isn't done.
-- **Padding with strawmen.** Same as `/explain-blockers`. When only one option is viable, write "Single call: …"
-- **Ignoring sibling dependencies.** Confidence does not propagate up through dependencies for free — a recommendation that presupposes another sub-95% recommendation is itself sub-95%. Walking the dependency DAG is mandatory.
-- **Reshuffling the decision order when input was an /explain-blockers report.** The user has already mentally mapped the indices. Keep the order /explain-blockers used. Reordering forces them to re-read.
-- **Spawning subagents for every blocker.** Inline execution in the main thread is faster end-to-end at typical blocker counts (1–10) and preserves cross-blocker context for free. Use `Explore` agents only for individual blockers whose research is genuinely large (>20 files, extensive external-doc reading).
 - **Premature output.** Writing a per-decision block as you research instead of waiting for the full pass to complete. Premature output forecloses the question-batching step — if you've already rendered Decision 1 and now Decision 3 needs a user clarification, you've already committed to a flow that breaks. Hold all output until the full research pass (or two passes, around the question batch) is done.
+- **Reshuffling the decision order when input was an /explain-blockers report.** The user has already mentally mapped the indices. Keep the order /explain-blockers used.
 
 ## Interaction with the round-memory / author-state machinery (do not break it)
 

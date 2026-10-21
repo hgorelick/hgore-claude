@@ -84,7 +84,7 @@ If no PR exists for the current branch, tell the user to run `/open-pr` first an
 
 ---
 
-## Stage 1 — Ground truth pass (MANDATORY, NO LLM JUDGMENT)
+## Stage 1 — Ground truth pass (no LLM judgment)
 
 ### Prior-invocation intake
 
@@ -172,9 +172,9 @@ Cap at ~200 chars.
 
 #### Force-push detection
 
-Run `git merge-base --is-ancestor <last_head_sha> HEAD`. If exit is non-zero, the prior HEAD is NOT an ancestor — the user force-pushed (rebased / squashed) since the last invocation.
+Run `git merge-base --is-ancestor <last_head_sha> HEAD`. If exit is non-zero, the prior HEAD is not an ancestor — the user force-pushed (rebased / squashed) since the last invocation.
 
-- Set `force_push_detected: true`. Do NOT auto-retract anything in Stage 3 — the file-hash comparison below is still valid (blob shas survive history rewrites if content is identical), but prior-blocker `path_or_section` line numbers may be stale.
+- Set `force_push_detected: true`. Do not auto-retract anything in Stage 3 — the file-hash comparison below is still valid (blob shas survive history rewrites if content is identical), but prior-blocker `path_or_section` line numbers may be stale.
 - Tag prior_blockers with `line_numbers_may_be_stale: yes` so personas in Stage 2 verify line numbers against current HEAD before carrying them forward.
 
 #### File-hash diff (gate for Persona Prosecution)
@@ -196,13 +196,13 @@ added: [<path>, ...]
 removed: [<path>, ...]
 ```
 
-Persona Prosecution agent prompts on `invocation_number > 1` MUST be prepended with:
+Persona Prosecution agent prompts on `invocation_number > 1` must be prepended with:
 
 > **This is invocation {N} of review. The following files in this PR are UNCHANGED since invocation {N-1}:** `{unchanged paths}`. **These files were prosecuted and accepted last invocation.** You may file findings against them only if you can name (a) a specific defect class the prior invocation's personas missed AND (b) why the prior lens did not catch it (new persona running this invocation? new evidence from a `modified` file interacting with this `unchanged` file? new ground-truth fact uncovered in this invocation's audit?). Findings against unchanged files without both (a) and (b) are auto-retracted by the orchestrator. Files marked `modified` and `added` get full prosecution latitude.
 
 This is the **invocation-aware diff prosecution gate**. Personas still read unchanged files for context — but the bar to file new findings against text that previously passed review is raised, not zero.
 
-#### Prior-blocker consistency check (MANDATORY)
+#### Prior-blocker consistency check
 
 For every prior blocker in the state file, classify against current state:
 
@@ -213,9 +213,9 @@ Each prior blocker becomes one of:
 
 - **`resolved`** — content addressed; no ongoing blocker.
 - **`carrying_forward`** — content unchanged AND matches the prior blocker's symptom; will appear in this invocation's verdict at the same blocker class.
-- **`reclassification_pending`** — content has changed but a Stage 2 finding may emerge with a *different* blocker class on overlapping span. Mark for the orchestrator to challenge in Stage 3: any new classification that differs from the prior class on overlapping span MUST include justification grounded in repo state (new commit, file change, new evidence) — without justification, the new classification is downgraded to `OPEN_QUESTION` per the prior-classification consistency rule. This mirrors `/engineering-plan-review-v2`'s Decision-Closure consistency check.
+- **`reclassification_pending`** — content has changed but a Stage 2 finding may emerge with a *different* blocker class on overlapping span. Mark for the orchestrator to challenge in Stage 3: any new classification that differs from the prior class on overlapping span must include justification grounded in repo state (new commit, file change, new evidence) — without justification, the new classification is downgraded to `OPEN_QUESTION` per the prior-classification consistency rule. This mirrors `/engineering-plan-review-v2`'s Decision-Closure consistency check.
 
-##### Remediation completeness — two further questions on every `resolved` blocker (MANDATORY)
+##### Remediation completeness — two further questions on every `resolved` blocker
 
 The classification above answers **closed?** and stops there. Stage 3's same-round re-prosecution and post-fix premise verification cover only the **orchestrator's own** commits, so nothing in the pipeline asks whether the user's between-invocation fix actually *finished*. At this layer that gap is sharper than at the plan layers, because a code fix has call sites: a one-line change at exactly the line the finding cited, with every sibling call site untouched, presents as `resolved` on a content-changed check and ships the bug. Ask both questions of every blocker classified `resolved`, with no sampling.
 
@@ -289,7 +289,7 @@ For Stage 2 personas, surface **paths and references** — agents Read on demand
 - Author's PR description (to be tested)
 - Commit list
 
-The orchestrator does NOT inline full file contents into agent prompts. Personas are expected to Read changed files and source-of-truth files (`CLAUDE.md`, `SPEC.md`, schema files, persona files, callers/callees) when their findings depend on them.
+The orchestrator does not inline full file contents into agent prompts. Personas are expected to Read changed files and source-of-truth files (`CLAUDE.md`, `SPEC.md`, schema files, persona files, callers/callees) when their findings depend on them.
 
 ### Stage 1 mechanical fixes
 
@@ -301,7 +301,7 @@ Emit a `Stage 1 fixes applied:` bullet list.
 
 ### Stage 1 output (audit_report)
 
-A bulleted facts list (NOT verbose YAML). Include only fields that mattered:
+A bulleted facts list (not verbose YAML). Include only fields that mattered:
 - HEAD sha
 - prior_invocation summary
 - repo_reality: paths/identifiers/CI/commands verified, line-content drifts
@@ -336,7 +336,7 @@ Only when the PR is **feature-scoped**, detected exactly as the Stage 3 Priority
 2. Not feature-scoped → record `brief_conformance: n_a (not feature-scoped)` and skip to Stage 2. There is no brief to trace to.
 3. Feature-scoped but `features/<feature>/brief.md` absent → record `brief_conformance: skipped (no brief.md)` and skip.
 
-If `baseline_red == true`, Stage 1.5 does NOT run (Stage 2/3 were already skipped).
+If `baseline_red == true`, Stage 1.5 does not run (Stage 2/3 were already skipped).
 
 ### Reconstruct the at-risk Goals this PR touches
 
@@ -368,7 +368,7 @@ Launch all in one parallel batch. `{brief_path}` = `features/<feature>/brief.md`
 Merge every role's `findings` array (identical schema).
 
 - **All roles `passed`** → record `brief_conformance: passed`; proceed to Stage 2 with no pre-resolved brief findings.
-- **Any `findings_filed`** → each finding is **Class A** (per `principles.md` § Cross-artifact authority order) and enters Stage 2 as a `pre_resolved_hard_finding` personas inherit but **cannot retract**. Class A findings are **exempt from Stage 3's decisions-log-first carry-forward** — a `Status: bound` `decisions.md` entry does NOT drop them (only a brief amendment, or an Active bound entry that explicitly scoped the residual as launch-acceptable, resolves one). They surface in the verdict as blockers.
+- **Any `findings_filed`** → each finding is **Class A** (per `principles.md` § Cross-artifact authority order) and enters Stage 2 as a `pre_resolved_hard_finding` personas inherit but **cannot retract**. Class A findings are **exempt from Stage 3's decisions-log-first carry-forward** — a `Status: bound` `decisions.md` entry does not drop them (only a brief amendment, or an Active bound entry that explicitly scoped the residual as launch-acceptable, resolves one). They surface in the verdict as blockers.
 
 A parity / trespass finding is **not auto-fixed**: extending domain coverage or moving an irreversible step is a scope change, and Stage 3's Forbidden-fixes rule bars the orchestrator from silently changing the PR's intent. Escalate to the director with the finding's `resolution_paths` (extend coverage in a follow-up chunk, or scope the Goal down in the brief). Malformed output (a finding missing verbatim `brief_quote` or `contradicting_evidence`) → re-spawn only that one role once; persistent malformed output escalates as an internal error.
 
@@ -380,7 +380,7 @@ Record a `Stage 1.5 brief-conformance` block in the audit: feature, Goals select
 
 ### Empanel the panel
 
-Convene multiple hostile experts. Use `personas/` files when present (`personas/code-reviewer.md`, `personas/architecture.md`, `personas/security.md`, `personas/testing.md`, project-specific). If absent, synthesize equivalent roles.
+Convene multiple expert reviewers. Use `personas/` files when present (`personas/code-reviewer.md`, `personas/architecture.md`, `personas/security.md`, `personas/testing.md`, project-specific). If absent, synthesize equivalent roles.
 
 **Default panel** (every PR):
 
@@ -397,7 +397,7 @@ Convene multiple hostile experts. Use `personas/` files when present (`personas/
 
 ### Spawn agents
 
-**CRITICAL: persona prompts are loaded from the template; they are NOT authored.** This is the single most common skill-compliance defect — the orchestrator drafts a "summary" of what the persona should do, omits the `{skill_specific_extensions}` block, and the entire convergence machinery silently goes dark. If you find yourself writing prose that begins "You are a hostile reviewer…" *without first having Read the template file*, stop — you are doing the wrong thing.
+**Persona prompts are loaded from the template, not authored.** This is the single most common skill-compliance defect — the orchestrator drafts a "summary" of what the persona should do, omits the `{skill_specific_extensions}` block, and the entire convergence machinery silently goes dark. If you find yourself writing prose that begins "You are a hostile reviewer…" *without first having Read the template file*, stop — you are doing the wrong thing.
 
 The construction recipe — follow exactly, no shortcuts:
 
@@ -413,8 +413,9 @@ Substitution values:
 
 - `{persona_name}` — the persona being prosecuted as
 - `{audit_report_bullets}` — Stage 1 audit (compact bullets, not full YAML; includes `prior_blocker_audit` and `file_diff_report` when `invocation_number > 1`)
-- `{pre_resolved_hard_findings}` — anything Stage 1 already raised, **plus every Stage 1.5 brief-conformance finding** (`BRIEF_NONGOAL_TRESPASS` / `BRIEF_GOAL_UNDELIVERED` / `SURFACE_PARITY_GAP`; Class A — personas inherit these but must NOT re-litigate or retract them; a persona may add corroborating detail but the finding stands regardless)
+- `{pre_resolved_hard_findings}` — anything Stage 1 already raised, **plus every Stage 1.5 brief-conformance finding** (`BRIEF_NONGOAL_TRESPASS` / `BRIEF_GOAL_UNDELIVERED` / `SURFACE_PARITY_GAP`; Class A — personas inherit these but must not re-litigate or retract them; a persona may add corroborating detail but the finding stands regardless)
 - `{active_critical_pair_subset}` — `P-CLASS-SCOPE, P-FULL-FILE, P-PR-OWNERSHIP, P-PR-COVERAGE, P-PR-CLAIMS, P-PR-BRIEF-PARITY`
+- `{settled_sections}` / `{last_clean_round}` — the `unchanged` files from `file_diff_report` when the prior invocation was clean, and that invocation's number; `none` / `n/a` otherwise
 - `{target_locator}` — the PR number + branch
 - `{how_to_get_it}` — `gh pr diff`, `gh pr view --json title,body`, `git ls-files`, `Read <path>` (paths from changed-files list)
 - `{pr_description_or_brief_mapping}` — the PR title + body
@@ -424,7 +425,7 @@ Substitution values:
 
 Personas must include `targets_unchanged_file: yes | no` and `regression_risk: yes | no` on every finding when `invocation_number > 1`. The orchestrator uses these tags to apply mechanical filters in Stage 3.
 
-The full diff is small enough to pass inline (gh pr diff output). Changed file *contents* are NOT inlined — agents Read them on demand. Source-of-truth files (CLAUDE.md, SPEC.md, persona files) are referenced by path; agents Read what their persona needs.
+The full diff is small enough to pass inline (gh pr diff output). Changed file *contents* are not inlined — agents Read them on demand. Source-of-truth files (CLAUDE.md, SPEC.md, persona files) are referenced by path; agents Read what their persona needs.
 
 Launch all M agents in parallel in a single message, each with `model: "sonnet"` per `_review-common/agent-prompt.md` § Model pin — never inherit the session model; record `persona_model` in the review state.
 
@@ -455,7 +456,7 @@ If any required string is missing, you authored a custom prompt instead of using
 >
 > 2. For each claim, run a verification: `Read` the cited file at the cited line; `rg` for the cited identifier; `git log` if the claim is about recent state. Stage 1 audit verified *paths exist*; you are verifying *behavior at those paths matches the claim*. Different checks.
 >
-> 3. A claim that does not survive verification is a **premise inversion: diff-baseline**. File as a normal finding with severity **CRITICAL HARD**, category **HALLUCINATION**, and prefix the `finding` field with `[premise inversion: diff-baseline]`. The `evidence` field MUST quote both the diff's claim and the actual repo state verbatim with `path:line` anchors.
+> 3. A claim that does not survive verification is a **premise inversion: diff-baseline**. File as a normal finding with severity **CRITICAL HARD**, category **HALLUCINATION**, and prefix the `finding` field with `[premise inversion: diff-baseline]`. The `evidence` field must quote both the diff's claim and the actual repo state verbatim with `path:line` anchors.
 >
 > #### PR-description premise check
 >
@@ -463,19 +464,19 @@ If any required string is missing, you authored a custom prompt instead of using
 >
 > 2. For each claim, verify against the actual diff (`gh pr diff` output). Does the diff actually do what the description says, or does it do something different / partial / additional?
 >
-> 3. A description claim that does not survive verification is a **premise inversion: pr-description**. File as a normal finding with severity **HIGH HARD**, category **SCOPE**, and prefix the `finding` field with `[premise inversion: pr-description]`. The `evidence` field MUST quote both the description's claim and the contradicting diff hunk verbatim. (P-PR-CLAIMS critical-pair policy applies — descriptions claiming X but diffs doing Y are valid SCOPE findings; descriptions silent about benign Y are not.)
+> 3. A description claim that does not survive verification is a **premise inversion: pr-description**. File as a normal finding with severity **HIGH HARD**, category **SCOPE**, and prefix the `finding` field with `[premise inversion: pr-description]`. The `evidence` field must quote both the description's claim and the contradicting diff hunk verbatim. (P-PR-CLAIMS critical-pair policy applies — descriptions claiming X but diffs doing Y are valid SCOPE findings; descriptions silent about benign Y are not.)
 >
-> 4. Be calibrated. A premise inversion is "the description says 'fixes the N+1 query in cascadeRewrite' but the diff modifies only seedTestData — the N+1 query is untouched." It is NOT "the description's wording is imprecise" or "the description omits a minor side effect."
+> 4. Be calibrated. A premise inversion is "the description says 'fixes the N+1 query in cascadeRewrite' but the diff modifies only seedTestData — the N+1 query is untouched." It is not "the description's wording is imprecise" or "the description omits a minor side effect."
 >
 > #### Goal-outcome premise check (feature-scoped PRs only)
 >
 > Runs only when the orchestrator marked this PR feature-scoped and passed you the brief path + the `Stage 1.5 Goal selection` block. The Stage 1.5 gate already ran the per-Goal Scope-fidelity Adversary on the *domain-quantified / authoritative-signal* Goals; this sub-pass covers the **concrete single-surface Goals** the at-risk filter excluded, and re-checks the delivered code against each Goal's *outcome* rather than its *mechanism*.
 >
-> 1. `Read` `features/<feature>/brief.md` § Goals. For each Goal this PR delivers (per the Goal-selection block / PR description), reconstruct the **intended outcome** — the observable user-facing or system result the Goal commits to. If the Goal is phrased as a *mechanism* ("via an allowlist", "using a dedupe step", "with an LLM pass"), do NOT treat performing that mechanism as satisfying it — reconstruct the outcome the mechanism was meant to produce and check *that*. A reader who takes mechanism words literally-disjunctively (allowlist here, ML there) wrongly acquits code that ships the outcome nowhere whole; that literal reading is the exact miss this check exists to catch.
+> 1. `Read` `features/<feature>/brief.md` § Goals. For each Goal this PR delivers (per the Goal-selection block / PR description), reconstruct the **intended outcome** — the observable user-facing or system result the Goal commits to. If the Goal is phrased as a *mechanism* ("via an allowlist", "using a dedupe step", "with an LLM pass"), do not treat performing that mechanism as satisfying it — reconstruct the outcome the mechanism was meant to produce and check *that*. A reader who takes mechanism words literally-disjunctively (allowlist here, ML there) wrongly acquits code that ships the outcome nowhere whole; that literal reading is the exact miss this check exists to catch.
 >
 > 2. Verify the delivered diff achieves the reconstructed outcome. Code that performs a Goal's mechanism while the outcome the Goal commits to does not hold is a **premise inversion: goal-outcome**. File as a normal finding with severity **HIGH HARD**, category **SCOPE**, prefix the `finding` field with `[premise inversion: goal-outcome]`, and quote both the brief Goal verbatim and the contradicting diff/code hunk verbatim with `path:line` anchors.
 >
-> 3. Be calibrated (P-PR-BRIEF-PARITY applies). A finding here is "Goal G commits to outcome O; the diff performs G's mechanism but O does not hold — e.g. the code the PR ships filters dismissed items from the recommendation rows but not from the cross-category sections the same Goal names." It is NOT "the outcome could be phrased better", and it is NOT a domain member a *different* chunk owns (scope to the slice this PR's chunk claims per the EP Brief-mapping). If the outcome holds for this PR's slice, file nothing here.
+> 3. Be calibrated (P-PR-BRIEF-PARITY applies). A finding here is "Goal G commits to outcome O; the diff performs G's mechanism but O does not hold — e.g. the code the PR ships filters dismissed items from the recommendation rows but not from the cross-category sections the same Goal names." It is not "the outcome could be phrased better", and it is not a domain member a *different* chunk owns (scope to the slice this PR's chunk claims per the EP Brief-mapping). If the outcome holds for this PR's slice, file nothing here.
 >
 > A goal-outcome premise inversion is **Class A** — it is not retracted by a `Status: bound` `decisions.md` entry; only a brief amendment or an Active bound entry explicitly scoping the residual as launch-acceptable clears it.
 >
@@ -487,12 +488,12 @@ If any required string is missing, you authored a custom prompt instead of using
 >
 > ### Round-memory tagging (when invocation_number > 1)
 >
-> If `invocation_number > 1`, the orchestrator passes a `file_diff_report` and `prior_blocker_audit` into your prompt. Every finding you file MUST include two additional fields:
+> If `invocation_number > 1`, the orchestrator passes a `file_diff_report` and `prior_blocker_audit` into your prompt. Every finding you file must include two additional fields:
 >
 > - **`targets_unchanged_file: yes | no`** — `yes` if the finding's `path_or_section` resolves to a file in the report's `unchanged` list.
 > - **`regression_risk: yes | no`** — `yes` if the finding cites lines within hunks added since `last_head_sha` AND the prior_blocker_audit lists a now-resolved blocker on overlapping span.
 >
-> If `targets_unchanged_file: yes`, the finding's `finding` body MUST satisfy BOTH:
+> If `targets_unchanged_file: yes`, the finding's `finding` body must satisfy BOTH:
 >   - **(a)** names a specific defect class the prior invocation's personas missed (not "the file is wrong" — names the missed class), AND
 >   - **(b)** names why the prior lens did not catch it (new persona running this invocation? new evidence from a `modified` file interacting with this `unchanged` file? new ground-truth fact uncovered in this invocation's audit?).
 >
@@ -502,9 +503,9 @@ If any required string is missing, you authored a custom prompt instead of using
 >
 > ### Prior-blocker classification consistency
 >
-> The `prior_blocker_audit` may list `reclassification_pending` entries — paths/spans that previously had a different blocker class (e.g., previously `OPEN_QUESTION`, you might now be tempted to file `STABLE_DISAGREEMENT`). If you file a finding that produces a blocker class on a span listed in `reclassification_pending`, you MUST include in the `finding` body a one-sentence justification grounded in repo state that changed since the prior invocation (new commit, file change, new evidence). Without justification, the orchestrator downgrades the new classification to `OPEN_QUESTION` so the user arbitrates.
+> The `prior_blocker_audit` may list `reclassification_pending` entries — paths/spans that previously had a different blocker class (e.g., previously `OPEN_QUESTION`, you might now be tempted to file `STABLE_DISAGREEMENT`). If you file a finding that produces a blocker class on a span listed in `reclassification_pending`, you must include in the `finding` body a one-sentence justification grounded in repo state that changed since the prior invocation (new commit, file change, new evidence). Without justification, the orchestrator downgrades the new classification to `OPEN_QUESTION` so the user arbitrates.
 >
-> The audit may also list **re-prosecuted-on-resolved-span** entries — spans where a prior invocation's user_decision is on record. When you file a finding on such a span, your `finding` body MUST acknowledge the prior decision and explain whether your finding challenges that decision (and on what new ground) or addresses a different dimension. Treating the prior decision as nonexistent is the documented failure mode this rule prevents. The user already arbitrated; the machinery's job is to surface their pick, not erase it.
+> The audit may also list **re-prosecuted-on-resolved-span** entries — spans where a prior invocation's user_decision is on record. When you file a finding on such a span, your `finding` body must acknowledge the prior decision and explain whether your finding challenges that decision (and on what new ground) or addresses a different dimension. Treating the prior decision as nonexistent is the documented failure mode this rule prevents. The user already arbitrated; the machinery's job is to surface their pick, not erase it.
 
 ---
 
@@ -518,6 +519,8 @@ Already done at end of Stage 1. Confirm working tree matches.
 
 ### Filter against round-memory tags (when invocation_number > 1)
 
+**Round ceiling.** When `invocation_number >= ROUND_CEILING`, apply `_review-common/round-memory.md` § Round ceiling after the two tag filters below. The `targets_unchanged_file` rule below is this layer's Settled-section bar, with the file as the unit.
+
 Apply BEFORE critical-pair filtering. Findings carry two tags from Stage 2:
 
 1. **`targets_unchanged_file: yes`** — finding's `path_or_section` resolves to a file in the `unchanged` list of `file_diff_report`. Auto-retract UNLESS the finding's body explicitly satisfies BOTH:
@@ -528,7 +531,7 @@ Apply BEFORE critical-pair filtering. Findings carry two tags from Stage 2:
 
 2. **`regression_risk: yes`** — finding's cited lines are within hunks added since `last_head_sha` AND `prior_blocker_audit` lists a now-resolved blocker on overlapping span. Apply mechanical severity downgrade: CRITICAL → HIGH → MEDIUM → LOW → drop. Skip the downgrade if the finding's body names a *specific failure mode the new code creates* (named scenario where executing the new code produces a broken result). Default is downgrade; the persona has to earn the original severity.
 
-Record retractions and downgrades in the verdict's `### Retractions` block with the rule that fired. If `force_push_detected: true`, do NOT auto-retract — line numbers from the prior state file are stale; treat all findings as round 1 for the purpose of round-memory filtering, but still surface the file-hash-unchanged signal as a diagnostic.
+Record retractions and downgrades in the verdict's `### Retractions` block with the rule that fired. If `force_push_detected: true`, do not auto-retract — line numbers from the prior state file are stale; treat all findings as round 1 for the purpose of round-memory filtering, but still surface the file-hash-unchanged signal as a diagnostic.
 
 ### Filter against critical-pair policies
 
@@ -541,7 +544,7 @@ For each finding from each persona:
 
 Runs after critical-pair filtering and **before the Class Sweep** (so the Class Sweep can fold an already-walked universe instead of re-walking it). Skipped when `baseline_red == true` (Stage 2/3 never ran). Per `~/.claude/skills/_review-common/structural-sweep.md` — read it for the mechanism, agent template, merge, and state/verdict schema. This section fills the PR slots.
 
-**Why it is here.** The Class Sweep below is seeded from surviving findings and cannot discover a class nobody filed — so a defect class no persona noticed is invisible to the whole pipeline, with no compliance check firing, because there was no seed to be incomplete about. This is the last gate before merge, so an unfiled class here reaches real code. The stage runs regardless of the invocation's finding count.
+**Why it is here.** The Class Sweep below is seeded from surviving findings, so a class no persona noticed has no seed and is invisible to the whole pipeline. This is the last gate before merge — the stage runs regardless of the invocation's finding count.
 
 **Universes at this layer** (all three bounded by PR ownership — in-diff plus blast radius; an out-of-ownership member is filed `OPEN_QUESTION`, never silently swept, exactly as the Class Sweep's ownership rule requires):
 
@@ -560,7 +563,7 @@ Runs after the Structural Sweep and after critical-pair filtering (so a category
 - **Seed grouping.** Group surviving Stage 2 findings by `class`. Every distinct `recurring_category` (and any `propagated_identity` with a >1 peer-set — a renamed/retired identifier across its callsites is the canonical PR case) gets one sweep agent, `model: "sonnet"`; genuine singletons are recorded `singleton: true` with no agent.
 - **`{peer_set_definition}`** — the PR's repeated units: every changed file / hunk in the diff, every callsite of a touched identifier, every mutation or handler the diff adds or edits, every behavior-changing hunk (for the missing-test class). Name the specific unit the seed's `peer_set` points at.
 - **`{artifact_access}`** — `gh pr diff` + Read the changed files at branch HEAD. For `propagated_identity`, grep the token across the repo.
-- **`{layer_notes}`** — **PR ownership bounds the sweep (`P-PR-OWNERSHIP`).** Siblings are in scope only when they live in a file the PR touches OR in the **blast radius** of a touched identifier (an untouched caller of a function the diff changed that must update too). A sibling in a completely untouched file outside the blast radius is NOT this PR's burden — record it as `OPEN_QUESTION`, not a fix. Class A parity/trespass siblings (`SURFACE_PARITY_GAP` / `BRIEF_NONGOAL_TRESPASS` / `BRIEF_GOAL_UNDELIVERED`) are escalated, not auto-fixed.
+- **`{layer_notes}`** — **PR ownership bounds the sweep (`P-PR-OWNERSHIP`).** Siblings are in scope only when they live in a file the PR touches OR in the **blast radius** of a touched identifier (an untouched caller of a function the diff changed that must update too). A sibling in a completely untouched file outside the blast radius is not this PR's burden — record it as `OPEN_QUESTION`, not a fix. Class A parity/trespass siblings (`SURFACE_PARITY_GAP` / `BRIEF_NONGOAL_TRESPASS` / `BRIEF_GOAL_UNDELIVERED`) are escalated, not auto-fixed.
 - **Merge.** Dedup siblings against the Stage 2 pool by `(class, path:line)`; route new siblings through the round-memory-tag + critical-pair retraction (same filter the seeds got) before folding them into Consolidate. Record the `class_sweep` block in the state file / verdict metrics.
 
 Skip the sub-pass (record `class_sweep.ran=false`) only when zero sweep-eligible categories exist among the surviving findings.
@@ -589,13 +592,7 @@ Apply fixes in a single editing pass across all touched files, ordered by:
 
 ### Post-fix premise verification
 
-Refactor PRs (and any PR whose fix list rewrites comments, docstrings, schema directives, or plan prose) carry a specific failure mode: the fix itself can introduce false claims about behavior. Examples observed in prior invocations:
-
-- A schema column comment rewritten to drop chunk-attribution that now claims "ensures single-session semantics" when no unique constraint exists.
-- A carve-out kept on the basis of "this comment explains the unique constraint" — but the directive is `@@index` (non-unique).
-- A docblock narrowed to drop one chunk reference and now describes a test scope different from what the test actually covers.
-
-Gates do NOT catch these — the code compiles, the tests pass, but the prose asserts something the code doesn't do. The next invocation catches it via max-suspicion re-prosecution, costing the user a full round.
+Refactor PRs (and any PR whose fix list rewrites comments, docstrings, schema directives, or plan prose) carry a specific failure mode: the fix can introduce a false claim about behavior — a rewritten schema comment claiming a constraint that doesn't exist, a narrowed docblock describing a scope the code no longer has. Gates don't catch this: the code compiles, the tests pass, but the prose lies. The next invocation catches it via max-suspicion re-prosecution, costing the user a full round.
 
 Mechanism: `~/.claude/skills/_review-common/orchestrator.md` § Post-fix premise verification. The PR layer scopes and verifies as follows.
 
@@ -622,7 +619,7 @@ Skip section headers, pure stylistic edits, and commentary that asserts no curre
 
 Match the check to the claim's shape: grep DDL for a constraint, trace callers/callees for a behavior, verify actual coverage for a scope claim, read the cited line for a cross-reference.
 
-A claim that does not survive is a `FIX_INTRODUCED_PREMISE_INVERSION` blocker. **Do NOT commit** — leave the tree dirty so the user sees both the fix and the lie it introduced. Emit:
+A claim that does not survive is a `FIX_INTRODUCED_PREMISE_INVERSION` blocker. **Do not commit** — leave the tree dirty so the user sees both the fix and the lie it introduced. Emit:
 
 ```
 FIX_INTRODUCED_PREMISE_INVERSION at <path:line>:
@@ -636,7 +633,7 @@ If all claims survive verification, proceed to gate re-run. Record one attestati
 
 > Post-fix premise verification: <count> in-scope lines reviewed; <count> claims identified; <count> survived; <count> filed as FIX_INTRODUCED_PREMISE_INVERSION.
 
-This pass exists because Stage 2 personas catch premise inversions in the *input* artifact (the diff as filed) but no machinery catches premise inversions the *fix* introduces. Stage 3's own edits are the blind spot. LLM judgment over a bounded line set is cheap relative to a full re-prosecution invocation; the cost asymmetry is the justification.
+Stage 2 catches premise inversions in the input diff; nothing else catches ones Stage 3's own fixes introduce, and a bounded LLM-judgment pass over the rewritten lines is cheap next to a full re-prosecution invocation.
 
 ### Same-round focused re-prosecution on rewritten code/prose
 
@@ -666,7 +663,7 @@ If any of the three is non-zero, the sub-pass is mandatory.
 
 3. **Filter re-pass fix lists through Stage 3 round-memory tags + critical-pair retraction.** Apply the same filtering pipeline as the original Stage 2 → Stage 3: round-memory tag filtering (auto-retract findings tagging `targets_unchanged_file: yes` without (a)+(b) justification; downgrade `regression_risk: yes` findings without a named failure mode), then critical-pair policies. Same procedure, applied to the smaller diff-hunk-scoped finding set.
 
-4. **Detect cross-persona disagreement on diff-hunk spans.** If two re-pass personas file contradictory fixes on the same diff hunk, label `STABLE_DISAGREEMENT` and persist to blockers — do NOT auto-apply either.
+4. **Detect cross-persona disagreement on diff-hunk spans.** If two re-pass personas file contradictory fixes on the same diff hunk, label `STABLE_DISAGREEMENT` and persist to blockers — do not auto-apply either.
 
 5. **Apply surviving fixes as additional Stage 3 edits.** Use the same Consolidate Non-Conflicting Fixes procedure (Group by class > line; apply in severity order). Re-pass fixes go on top of Stage 3's edits — the orchestrator amends the in-progress commits or adds an additional fix-the-fix commit, depending on whether Stage 3 has already committed.
 
@@ -692,7 +689,7 @@ Record `Gates after fixes` per gate.
 If any gate is RED:
 - Identify which fix caused the regression (stash incrementally, or `git diff` working tree against pre-Stage-3 state).
 - Emit `FIX_INTRODUCED_REGRESSION` blocker per failing gate, naming the offending fix.
-- Do NOT commit; leave working tree dirty for user inspection.
+- Do not commit; leave working tree dirty for user inspection.
 
 If all GREEN: proceed to commit.
 
@@ -718,7 +715,7 @@ git push
 
 ### Execute the PR test plan and tick it off (mandatory)
 
-The PR description's `## Test plan` is the author's own checklist of what proves the change works. A review that does not run it has verified only the project's generic gates — which routinely miss the PR-specific surface: a CLI/script the diff adds, the *other* workspace's suite (`cd mobile && npm test` when the diff is backend-only, and vice versa), a `bash -n` parse, an operator-verification exit-code check. Run **every** item against the pushed post-fix HEAD. Re-running the generic gates is NOT a substitute — green gates and an un-run test plan is a half-finished review.
+The PR description's `## Test plan` is the author's own checklist of what proves the change works. A review that does not run it has verified only the project's generic gates — which routinely miss the PR-specific surface: a CLI/script the diff adds, the *other* workspace's suite (`cd mobile && npm test` when the diff is backend-only, and vice versa), a `bash -n` parse, an operator-verification exit-code check. Run **every** item against the pushed post-fix HEAD. Re-running the generic gates is not a substitute — green gates and an un-run test plan is a half-finished review.
 
 1. Parse the `## Test plan` from `gh pr view --json body`. No test-plan section → record `test_plan: none` and proceed to classify.
 2. Run each item's command(s) verbatim. Items overlapping the gate re-run (typecheck/lint/full test) are already satisfied — run the remaining PR-specific ones. Source `.env` when an item needs it (the run-gates-with-env-sourced rule), e.g. an item that invokes a script reading `DATABASE_URL`.
@@ -739,34 +736,34 @@ See `~/.claude/skills/_review-common/blocker-classes.md` for the full registry. 
 
 1. Determine feature-scope exactly as Stage 1.5 did (reuse its `<feature>`): any path matching `features/<feature>/(brief|engineering-plan|decisions|implementation/.*)\.md`, OR a commit-message body citing `features/<feature>/`, OR the PR description linking a feature directory.
 2. For each detected `<feature>`, `Read` `features/<feature>/decisions.md` if it exists. **Read only the `## Active (bound)` section** when the log uses the Active/Archived split; in a flat log, consider only entries whose `Status:` is `bound`.
-3. **Class-A findings are exempt — do NOT run them through the scan.** A Stage 1.5 brief-conformance finding (`BRIEF_NONGOAL_TRESPASS` / `BRIEF_GOAL_UNDELIVERED` / `SURFACE_PARITY_GAP`) or a persona `[premise inversion: goal-outcome]` finding is Class A per `principles.md` § Cross-artifact authority order; a `Status: bound` `decisions.md` entry cannot drop it (a bound entry that *itself* trespasses the brief is the defect, not a shield). Only the Class-B/C findings below are eligible for retraction.
+3. **Class-A findings are exempt — do not run them through the scan.** A Stage 1.5 brief-conformance finding (`BRIEF_NONGOAL_TRESPASS` / `BRIEF_GOAL_UNDELIVERED` / `SURFACE_PARITY_GAP`) or a persona `[premise inversion: goal-outcome]` finding is Class A per `principles.md` § Cross-artifact authority order; a `Status: bound` `decisions.md` entry cannot drop it (a bound entry that *itself* trespasses the brief is the defect, not a shield). Only the Class-B/C findings below are eligible for retraction.
 4. For each surviving **Class-B/C** finding, scan the Active bound entries for ones where ALL of:
    - The entry's `Decision:` subject substring-matches the finding's `path_or_section` (matching identifier, file path, or quoted phrase fragment ≥4 words from the finding body).
-   - The entry's `Status:` is `bound` (case-insensitive) — NOT `superseded`/`obsolete` (those live in `## Archived` and never arbitrate, per `principles.md` § What counts as a bound entry).
+   - The entry's `Status:` is `bound` (case-insensitive) — not `superseded`/`obsolete` (those live in `## Archived` and never arbitrate, per `principles.md` § What counts as a bound entry).
    - The finding contradicts the bound resolution (the persona is filing a fix that would *undo* the bound decision, or the finding asserts the opposite of what was bound).
 5. When all three match, **drop the finding** with note `RETRACTED: contradicts bound decisions.md entry "<entry subject>" (<entry date>); entry's Why: "<verbatim Why paragraph, capped at ~200 chars>"`. The verdict's `### Retractions` block surfaces the retraction so the user sees their prior arbitration was honored.
 
-This priority exists because `decisions.md` is the project's converged memory across sessions and survives PR rotation, cache wipes, and machine swaps — `recently_resolved_blockers` only holds for `carry_forward_until_invocation + 2` rounds and resets on every state-file loss. Authority order: `decisions.md` > `recently_resolved_blockers` > prior verdict text.
+`decisions.md` is the project's converged memory and survives PR rotation, cache wipes, and machine swaps; `recently_resolved_blockers` doesn't. Authority order: `decisions.md` > `recently_resolved_blockers` > prior verdict text.
 
-If the PR is NOT feature-scoped (no `features/<feature>/` paths touched, no feature reference in commits or PR body), skip Priority 1 and proceed directly to Priority 2 below.
+If the PR is not feature-scoped (no `features/<feature>/` paths touched, no feature reference in commits or PR body), skip Priority 1 and proceed directly to Priority 2 below.
 
 **Prior-blocker classification consistency (Priority 2, mandatory for all PRs).** For every blocker class assignment, check the `prior_blocker_audit` from Round Memory:
 
 - If the same `path_or_section` had a different blocker class in a prior invocation AND the persona did not provide a one-sentence justification grounded in repo state that changed since the prior invocation (new commit, file change, new evidence), **downgrade the new classification to `OPEN_QUESTION`**. The user arbitrates which classification stands.
-- **Surface prior decision context in the rendered blocker.** When a blocker is filed on a `path_or_section` that has a matching entry in `recently_resolved_blockers` (from this invocation's state load), the rendered blocker line MUST include the prior decision inline so the user sees their prior rationale next to the new prosecution. Format:
+- **Surface prior decision context in the rendered blocker.** When a blocker is filed on a `path_or_section` that has a matching entry in `recently_resolved_blockers` (from this invocation's state load), the rendered blocker line must include the prior decision inline so the user sees their prior rationale next to the new prosecution. Format:
     `[<CLASS>] <path:line> — <new finding>`
     `   prior decision (invocation <M>): <user_decision>`
     `   re-prosecuted because: <current_reclassification_justification>`
   This breaks the "user re-arbitrates the same decision blind" thrash by making the prior pick visible at decision time, not buried in summary text.
 - Record `prior_classification: <old>; current_classification: <new>; justification: <none | one sentence>` in the rendered blocker line.
 
-This rule exists because invocation-N may classify a defect `STABLE_DISAGREEMENT` (forcing the user to pick between two persona fixes), and invocation-N+1 may then re-classify the same span `OPEN_QUESTION` (forcing the user to *answer a question* about something they already picked between). The state file is the project's converged memory; the orchestrator must consult it before re-prosecuting a class flip.
+Without this, invocation N might classify a defect `STABLE_DISAGREEMENT` and invocation N+1 re-classify the same span `OPEN_QUESTION` — forcing the user to re-arbitrate a decision they already made.
 
 ### Persist state file (before rendering verdict)
 
 State file persistence runs BEFORE the verdict comment is posted, not after. Rationale: the verdict comment is the visible artifact users see; if it gets posted but state-file write is skipped (or silently never executed), the next invocation has no memory and the convergence machinery is dark for the next round. Posting the verdict last makes it dependent on the work being done, not a polish step that gets forgotten.
 
-Write the state file to `~/.claude/cache/review-state/<repo-slug>__pr-<N>.json` using the **Write** tool (NOT shell redirection — file I/O via dedicated tools per the global rule). If the parent directory does not exist, `mkdir -p ~/.claude/cache/review-state` first.
+Write the state file to `~/.claude/cache/review-state/<repo-slug>__pr-<N>.json` using the **Write** tool (not shell redirection — file I/O via dedicated tools per the global rule). If the parent directory does not exist, `mkdir -p ~/.claude/cache/review-state` first.
 
 State file contents:
 
@@ -784,38 +781,38 @@ When persisting `recently_resolved_blockers` for the next invocation:
 
 - Carry forward unexpired entries from the prior state's `recently_resolved_blockers`: copy each entry where `carry_forward_until_invocation >= <this N+1>`. Drop entries where it has expired.
 
-- For new blockers raised this invocation that share `path_or_section` with a `recently_resolved_blockers` entry: this is a re-prosecution of a resolved span. The orchestrator's classify step (above) MUST surface the prior decision when rendering the blocker.
+- For new blockers raised this invocation that share `path_or_section` with a `recently_resolved_blockers` entry: this is a re-prosecution of a resolved span. The orchestrator's classify step (above) must surface the prior decision when rendering the blocker.
 
 Persist regardless of verdict. APPROVED still gets written so a re-invocation after additional commits sees `invocation_number > 1` and applies round-memory gates correctly.
 
-If the state file write fails (disk full, permission error), surface the error to the user IMMEDIATELY and stop — do NOT post the verdict. A verdict without a corresponding state file is worse than no verdict; it makes the next invocation think there's no prior history when there is.
+If the state file write fails (disk full, permission error), surface the error to the user IMMEDIATELY and stop — do not post the verdict. A verdict without a corresponding state file is worse than no verdict; it makes the next invocation think there's no prior history when there is.
 
 ### Compliance self-check (mandatory pre-verdict gate)
 
 Before posting the verdict, verify the convergence machinery actually executed. The orchestrator runs through this checklist explicitly. Any "no" answer means a step was skipped — back up and run it before posting.
 
-- [ ] **Did Round Memory load run?** Was the state file Read attempted? If `invocation_number > 1`, was the `file_diff_report` computed and emitted in the audit? Was `prior_blocker_audit` populated?
-- [ ] **If state was reconstructed, did the reconstruction path fire?** When the state file was missing but PR comments implied prior verdicts, was the reconstruction path entered, were prior blockers extracted from the most recent verdict body, was `last_diff_files` rebuilt (or marked empty with `force_push_detected: true`), and was `state_source: reconstructed_from_pr_comments` recorded in the audit?
-- [ ] **Did Stage 1.5 run when the PR is feature-scoped?** If any `features/<feature>/` path was touched (or a commit/PR-body cited a feature) AND `features/<feature>/brief.md` exists: was the at-risk-Goal selection recorded, was the Brief-conformance Prosecutor spawned, was one Scope-fidelity Adversary spawned per selected at-risk Goal (in isolation, never batched), and did every filed `SURFACE_PARITY_GAP` / `BRIEF_NONGOAL_TRESPASS` / `BRIEF_GOAL_UNDELIVERED` carry verbatim `brief_quote` + `contradicting_evidence`? A feature-scoped PR whose audit says `brief_conformance: passed` with zero adversaries spawned is a red flag — either no at-risk Goal was touched (state why) or the gate was skipped. If NOT feature-scoped, `brief_conformance: n_a` is correct.
-- [ ] **Did persona prompts use the template?** For each persona Agent that was launched, can you point to the moment you Read `~/.claude/skills/_review-common/agent-prompt.md` and the moment you substituted the slots? If you cannot, you authored a custom prompt and the convergence machinery never reached the personas.
-- [ ] **Did personas honor the premise-interrogation passes?** Each persona's output should contain either `premise_interrogation: passed` OR one or more findings prefixed `[premise inversion: diff-baseline]` / `[premise inversion: pr-description]`. If neither appears in any persona's output, the prompt did not include the extensions block.
-- [ ] **Did `invocation_number > 1` trigger round-memory tagging?** Each finding from each persona should carry `targets_unchanged_file` and `regression_risk` fields when invocation > 1. Zero findings carrying these tags = personas did not receive the round-memory preamble.
-- [ ] **Did the round-memory tag filter actually fire?** If `invocation_number > 1` and Round Memory reported any unchanged files, the verdict's "Round-memory retractions" line should be non-zero OR there should be an explicit explanation why none of the findings matched unchanged-file criteria.
-- [ ] **Did the classification step consult prior_blocker_audit AND recently_resolved_blockers?** If any prior blocker was carrying-forward or reclassification-pending, the verdict's "Prior-classification downgrades" line should reflect it. If any new finding lands on a span that appears in `recently_resolved_blockers`, the rendered blocker line MUST include the prior `user_decision` and `current_reclassification_justification`.
-- [ ] **Did post-fix premise verification run?** If Stage 3 edited any comment / docstring / schema directive / plan prose, did the orchestrator enumerate the in-scope added/rewritten lines, apply LLM-judgment claim identification (NOT a keyword pre-filter), verify each identified claim against the repo, and record `<lines reviewed>/<claims identified>/<survived>/<inverted>` for the verdict attestation? An attestation that says "0 claims identified" on a Stage 3 that rewrote multiple prose lines is a red flag — re-run with closer attention.
-- [ ] **Did the Structural Sweep run every applicable universe?** `structural_sweep.ran` is true unless `baseline_red`; `universes_run` + `universes_skipped` + `universes_inherited_clean` accounts for all three PR universes (L guard liveness, T changed-surface tests, Z mutation authorization); every run universe recorded `members_enumerated`, a non-empty `cells` list, and a non-empty `sections_read`; every Universe-L cell carries a non-empty `traced` field (a cell judged on the guard's own line alone is unjudged — re-run that universe); out-of-ownership members were filed `OPEN_QUESTION` rather than silently swept; and every GAP appears in the fix set / a commit / a blocker. **This check is independent of the invocation's finding count** — a zero-finding invocation that skipped the stage is non-compliant, which is exactly the case it exists for. This is the last gate before merge, so an unfiled class here ships.
-- [ ] **Did the Class Sweep run for every recurring category?** For every surviving Stage 2 finding tagged `class_notion: recurring_category` (or `propagated_identity` with a >1 peer-set), was one sweep agent spawned per distinct class, did each record a `peer_set_size` and non-empty `swept_clean` (instances with empty `swept_clean` on a multi-member peer-set = the diff/blast-radius was not walked; re-run that agent), were siblings bounded by PR ownership (in-diff or blast-radius; out-of-ownership siblings filed as `OPEN_QUESTION`, not silently swept), and does every surviving sibling appear in the fix set / a commit / a blocker? A surviving `recurring_category` seed with `sweep_agents_spawned: 0` means the sub-pass was skipped — run it before posting.
-- [ ] **Did every sweep agent perform the peer-set challenge?** (`class-sweep.md` § The sweep, Method step 1.) Each category must record a non-empty `bare_invariant`, both `peer_set_handed` and `peer_set_walked`, and an explicit `peer_set_widened` flag with a justification when true. A `bare_invariant` that merely restates the seed's wording, or a `peer_set_walked` copied from `peer_set_handed` with no evidence the supertype question was asked, means step 1 did not run — re-run that agent. This matters because a faithfully-walked *narrow* peer-set reports clean while leaving the class open, and that failure is invisible in the instance counts. At this layer the widened set is still bounded by PR ownership: widen the *invariant*, then clip to in-diff plus blast radius, and file out-of-ownership members as `OPEN_QUESTION` exactly as the existing ownership rule requires.
-- [ ] **Did same-round focused re-prosecution run when triggered?** If ANY of Stage-3-fix-count > 0, falsified-claim-count > 0, or HEAD-changed is true, the re-pass is mandatory: focused agents spawned on the orchestrator's diff hunks, all template substitutions inherited from Stage 2, findings filtered through round-memory tags + critical-pair, fixes applied + post-fix premise verification re-run on the new edits. The verdict's "Same-round focused re-prosecution" line should reflect agents-spawned + findings-raised + fixes-applied. A line that says "skipped" while Stage 3 wrote fixes is a red flag.
-- [ ] **Did Priority 1 decisions-log-first carry-forward fire when feature-scoped?** If the diff touches `features/<feature>/`, OR commit messages cite a feature, OR the PR description links to a feature: was `features/<feature>/decisions.md` Read, were findings checked against `bound` entries, were contradicting findings dropped with verbatim citation in the verdict's `### Retractions` block? An attestation that says feature-scoped: yes but checked: 0 is a red flag — either the consultation didn't run or the feature dir has no decisions.md (in which case checked: 0 is honest, but the attestation should say so).
-- [ ] **Did the PR test plan get executed and ticked off?** If the PR description has a `## Test plan`, was every item run against the final HEAD, were passing boxes ticked via `gh pr edit --body-file`, were drifted counts corrected, and were failing items either fixed in-PR or escalated as blockers? A verdict posted with runnable test-plan boxes still unchecked — or ticked without actually running the item — is a SKILL.md violation. If the PR has no test plan, record `test_plan: none`.
-- [ ] **Did the remediation-completeness questions run on every `resolved` prior blocker?** The Prior-blocker consistency check answers *closed?*; the two further questions answer *swept?* and *recorded?*. On `invocation_number > 1`, `remediation_completeness` must hold one entry per prior blocker, each with a non-empty `coupled_sites_checked` and an explicit `decisions_entry` (a heading, `none` with its class, or `n/a — not feature-scoped`). An entry marked `resolved` with an empty `coupled_sites_checked` answered only the first question — a one-line fix at the cited line with every sibling call site untouched presents exactly that way — so re-run it. Every `REMEDIATION_INCOMPLETE` / `DECISIONS_PROVENANCE_GAP` filed must appear in the verdict and must NOT have been dropped by carry-forward.
-- [ ] **Did Persist state file run?** Was the state file actually Written? Capture the `path` and the `sha256` (or word count + first 80 chars hash via Read after write) so the verdict template's "State persisted" attestation line is honest, not invented.
-- [ ] **Will the verdict banner end the response?** The banner script runs (with `--skill /review-pr-v2`) after the PR comment posts, and its fenced stdout is the last thing in the response — nothing follows it.
+- [ ] **Round Memory load ran** — state file Read attempted; on invocation > 1, `file_diff_report` and `prior_blocker_audit` populated.
+- [ ] **State reconstruction fired when needed** — missing state file + prior PR verdicts triggered the reconstruction path (§ Load prior state): prior blockers extracted, `last_diff_files` rebuilt (or empty with `force_push_detected: true`), `state_source: reconstructed_from_pr_comments` recorded.
+- [ ] **Stage 1.5 ran when feature-scoped** (§ Stage 1.5) — at-risk-Goal selection recorded, Prosecutor + one isolated Adversary per selected Goal spawned, every filed finding carries verbatim `brief_quote` + `contradicting_evidence`. `brief_conformance: passed` with zero adversaries spawned is a red flag unless no at-risk Goal was touched (state why). Not feature-scoped → `brief_conformance: n_a` is correct.
+- [ ] **Persona prompts used the template** — you can point to the moment you Read `agent-prompt.md` and substituted its slots; a custom-authored prompt never reached the personas.
+- [ ] **Personas honored premise interrogation** — each output shows `premise_interrogation: passed` or `[premise inversion: ...]` findings; neither appearing means the extensions block was omitted.
+- [ ] **Round-memory tagging fired on invocation > 1** — findings carry `targets_unchanged_file` / `regression_risk`; zero tagged findings means personas didn't get the preamble.
+- [ ] **The round-memory tag filter fired** — on invocation > 1 with unchanged files reported, the verdict's "Round-memory retractions" line is non-zero or explains why nothing matched.
+- [ ] **Classification consulted `prior_blocker_audit` and `recently_resolved_blockers`** — carrying-forward/reclassification-pending entries show in the "Prior-classification downgrades" line; a finding landing on a `recently_resolved_blockers` span includes the prior `user_decision` and `current_reclassification_justification`.
+- [ ] **Post-fix premise verification ran** — if Stage 3 edited prose, in-scope added/rewritten lines were enumerated, each claim identified by judgment (not a keyword filter) and verified against the repo, with `<reviewed>/<identified>/<survived>/<inverted>` recorded. "0 claims identified" after a multi-line prose rewrite is a red flag — re-run with closer attention.
+- [ ] **Structural Sweep ran every applicable universe** (§ Structural Sweep) — `structural_sweep.ran` true unless `baseline_red`; all three PR universes (L guard liveness, T changed-surface tests, Z mutation authorization) accounted for across run/skipped/inherited-clean; each run universe has `members_enumerated`, a non-empty `cells` list and `sections_read`; every Universe-L cell has a non-empty `traced` field; out-of-ownership members filed `OPEN_QUESTION`; every GAP reaches the fix set / a commit / a blocker. **Independent of finding count** — a zero-finding invocation that skipped it is non-compliant. Last gate before merge, so an unfiled class here ships.
+- [ ] **Class Sweep ran for every recurring category** (§ Class Sweep) — one sweep agent per distinct category (`recurring_category`, or `propagated_identity` with a >1 peer-set), each with a `peer_set_size` and non-empty `swept_clean` (empty on a multi-member peer-set means it wasn't walked — re-run), siblings bounded by PR ownership (out-of-ownership → `OPEN_QUESTION`, never silently swept), every surviving sibling in the fix set / a commit / a blocker. A surviving seed with `sweep_agents_spawned: 0` means the sub-pass was skipped.
+- [ ] **Every sweep agent performed the peer-set challenge** (`class-sweep.md` § The sweep, Method step 1) — non-empty `bare_invariant` that doesn't merely restate the seed, both `peer_set_handed`/`peer_set_walked` populated, `peer_set_widened` flagged with justification when true; a `peer_set_walked` copied from `peer_set_handed` means step 1 didn't run — re-run. A faithfully-walked *narrow* peer-set reports clean while leaving the class open, invisible in the instance counts — that's why this matters. The widened set still clips to PR ownership; out-of-ownership members file `OPEN_QUESTION`.
+- [ ] **Same-round focused re-prosecution ran when triggered** (§ Same-round focused re-prosecution) — any of fix-count > 0 / falsified-claim-count > 0 / HEAD-changed means focused agents spawned on the diff hunks with full template substitution, findings filtered through round-memory tags + critical-pair, fixes applied, premise verification re-run. "Skipped" while Stage 3 wrote fixes is a red flag.
+- [ ] **Priority 1 carry-forward fired when feature-scoped** (§ Classify remaining unresolved findings) — `decisions.md` Read, findings checked against bound entries, contradictions dropped with verbatim citation in `### Retractions`. `feature-scoped: yes` with `checked: 0` is a red flag unless the feature dir genuinely has no decisions.md (state so).
+- [ ] **The PR test plan was executed and ticked off** (§ Execute the PR test plan) — every item run against final HEAD, passing boxes ticked via `gh pr edit --body-file`, drifted counts corrected, failing items fixed in-PR or escalated. Unchecked runnable boxes, or boxes ticked without running, are a SKILL.md violation. No test plan → `test_plan: none`.
+- [ ] **Remediation-completeness questions ran on every `resolved` prior blocker** — *closed?* is the Prior-blocker consistency check; *swept?* and *recorded?* are these two. One `remediation_completeness` entry per prior blocker, each with a non-empty `coupled_sites_checked` and an explicit `decisions_entry` (a heading, `none` with its class, or `n/a — not feature-scoped`). A `resolved` entry with empty `coupled_sites_checked` answered only *closed?* — re-run it. Every filed `REMEDIATION_INCOMPLETE` / `DECISIONS_PROVENANCE_GAP` appears in the verdict, undropped by carry-forward.
+- [ ] **State file was written** — capture the path and a sha256 (or word count + hash) so the verdict's "State persisted" line is honest, not invented.
+- [ ] **The verdict banner will end the response** — the banner script runs (`--skill /review-pr-v2`) after the PR review posts, and its fenced stdout is the last thing in the response.
 
-If any checkbox is "no", stop. Surface to the user: "Compliance self-check failed at step <X>. Re-run the missed step or re-spawn personas with correct prompt before posting verdict." Do NOT post a verdict whose attestations would be lies.
+If any checkbox is "no", stop. Surface to the user: "Compliance self-check failed at step <X>. Re-run the missed step or re-spawn personas with correct prompt before posting verdict." Do not post a verdict whose attestations would be lies.
 
-This gate is the model's self-honesty test. SKILL.md is a request form — the only enforcement is the orchestrator's discipline. A PostToolUse hook keyed on `gh pr review --comment` would be a stronger backstop (see "Future hardening" at the end of this skill).
+This gate is the model's self-honesty test — SKILL.md is a request form, enforced only by the orchestrator's discipline (§ Future hardening below has a stronger backstop).
 
 ### Render verdict and post to PR
 
@@ -823,10 +820,17 @@ Verdict gate logic in `_review-common/blocker-classes.md`. Compute Tier-1 weight
 
 **Final line — verdict banner.** After rendering the verdict output and posting it to the PR, run the shared verdict-banner script and emit its output verbatim (`~/.claude/skills/_review-common/blocker-classes.md` § Verdict banner) as the **very last** thing in your response, so the verdict is visible without scrolling up past the detail.
 
-Post a single PR comment:
+Post a single PR review. The review *type* is verdict-driven:
+
+- **NEEDS USER INPUT → `--request-changes`.** The verdict has open blockers, so the PR gets a formal "Changes requested" state, not a neutral note.
+- **APPROVED → `--comment`.** (`--approve` is not used — GitHub blocks it on your own PR.)
+
+Own-PR fallback (NEEDS USER INPUT only). GitHub blocks `--request-changes` on a PR you authored: `gh pr review --request-changes` returns a 422 (`Can not request changes on your own pull request`), and because the body rides on that same call, the verdict body does not post. This is the norm in a solo repo. So if the request-changes call fails, re-post the identical body with `gh pr review --comment` so the verdict is still recorded and readable, and tell the user in one line that the formal "Changes requested" state could not be applied because the review account authored the PR. This is not a silent convenience fallback — it is reported, and it only fires when GitHub structurally refuses the review state.
 
 ```bash
-gh pr review --comment --body "$(cat <<'EOF'
+# NEEDS USER INPUT:  gh pr review --request-changes --body "$BODY"  (on own-PR 422, re-post: gh pr review --comment --body "$BODY")
+# APPROVED:          gh pr review --comment          --body "$BODY"
+gh pr review <--request-changes if NEEDS USER INPUT, else --comment> --body "$(cat <<'EOF'
 ## Tribunal v2 — Verdict: APPROVED | NEEDS USER INPUT
 
 **Invocation:** N+1 (prior invocations: <list>; force-push detected: yes/no; state-file resync: yes/no)
@@ -913,38 +917,36 @@ EOF
 )"
 ```
 
-If `NEEDS USER INPUT`: report blockers to user. The user resolves and re-invokes (next run carries forward round-memory state — file hashes, prior blockers, classification history — so it does not re-prosecute unchanged code).
+If `NEEDS USER INPUT`: the review is posted with `--request-changes` (formal "Changes requested" state). Report blockers to user. If that call was rejected because the review account authored the PR, the fallback above re-posted the body as a comment — say in one line that the "Changes requested" state could not be applied. The user resolves and re-invokes (next run carries forward round-memory state — file hashes, prior blockers, classification history — so it does not re-prosecute unchanged code).
 If `APPROVED`: also report APPROVED status + PR URL to the user.
 
 ---
 
 ## Future hardening (out-of-band enforcement)
 
-SKILL.md cannot enforce its own machinery — the orchestrator (Claude in main thread) follows it voluntarily, and the documented failure mode is precisely "follow-through gaps under load." The structural fix is a hook outside the skill:
+SKILL.md cannot enforce its own machinery — the orchestrator follows it voluntarily. Two hooks would convert this from honor-system to enforced, via `/update-config`:
 
-- **PostToolUse hook on `gh pr review --comment`** in `~/.claude/settings.json`. After a tribunal v2 verdict is posted, the hook checks that a Write to `~/.claude/cache/review-state/<repo-slug>__pr-<N>.json` happened within the last N seconds. If not, it surfaces a warning ("Tribunal verdict posted without state-file persistence — round-memory will be cold on the next invocation").
-- **PreToolUse hook on Agent calls during /review-pr-v2** that pattern-matches the prompt for the literal markers `Premise interrogation (mandatory`, `Diff-baseline premise check`, `PR-description premise check`. If any marker is missing, it surfaces a warning before the agent launches.
-
-These hooks would convert SKILL.md compliance from "honor system" to "enforced." Run `/update-config` to wire them up.
+- **PostToolUse on `gh pr review`** (`--comment` and `--request-changes`) — after a verdict posts, warn if the state-file Write didn't happen within the last N seconds.
+- **PreToolUse on Agent calls during `/review-pr-v2`** — warn before launch if the persona prompt is missing `Premise interrogation (mandatory`, `Diff-baseline premise check`, or `PR-description premise check`.
 
 ---
 
 ## Hard rules
 
 - **Stage 1 is mandatory.** No persona prosecutes without the audit report.
-- **Round Memory load is mandatory.** Skipping it disables file-hash diff and prior-blocker consistency, returning the skill to pre-fix thrash mode. State file lives at `~/.claude/cache/review-state/<repo-slug>__pr-<N>.json` (NOT in the project repo).
-- **Stage 1.5 Brief-conformance gate is mandatory on feature-scoped PRs.** When the PR touches `features/<feature>/` (or a commit/PR-body cites a feature) AND `features/<feature>/brief.md` exists, the gate runs before Stage 2: one Brief-conformance Prosecutor + one Scope-fidelity Adversary per at-risk Goal the PR touches, each adversary spawned in ISOLATION (never batched — the isolation is validated to catch narrowings a batched call misses). Judges the delivered diff, not a plan. Its `SURFACE_PARITY_GAP` / `BRIEF_NONGOAL_TRESPASS` / `BRIEF_GOAL_UNDELIVERED` findings are Class A — they enter Stage 2 as pre-resolved hard findings personas cannot retract, are exempt from Priority-1 decisions-log carry-forward, and are escalated (never auto-fixed — extending scope is a Forbidden fix). Non-feature-scoped PRs record `brief_conformance: n_a` and skip it.
-- **Stage 2 premise interrogation is mandatory.** The diff-baseline and PR-description sub-passes MUST run on every PR; the goal-outcome sub-pass MUST additionally run on feature-scoped PRs (concrete single-surface Goals the Stage 1.5 at-risk filter excluded). A persona producing zero premise inversions must explicitly state `premise_interrogation: passed`.
+- **Round Memory load is mandatory** — skipping it disables file-hash diff and prior-blocker consistency, returning the skill to pre-fix thrash mode (§ Persist state file for the state path).
+- **Stage 1.5 Brief-conformance gate is mandatory on feature-scoped PRs** (§ Stage 1.5 above for detection and spawn rules) — its `SURFACE_PARITY_GAP` / `BRIEF_NONGOAL_TRESPASS` / `BRIEF_GOAL_UNDELIVERED` findings are Class A: pre-resolved hard findings personas cannot retract, exempt from Priority-1 carry-forward, and escalated rather than auto-fixed.
+- **Stage 2 premise interrogation is mandatory** (§ Skill-specific extensions) — diff-baseline and PR-description sub-passes on every PR, goal-outcome additionally on feature-scoped PRs. A persona finding no inversions must state `premise_interrogation: passed`.
 - **Stage 2 agents return fix lists; never edit files or commit.** All edits are applied by Stage 3 in one pass.
-- **Stage 3 applies round-memory tag filtering before critical-pair filtering.** Findings tagged `targets_unchanged_file: yes` without (a)+(b) justification are auto-retracted; findings tagged `regression_risk: yes` without a named failure mode are severity-downgraded.
+- **Stage 3 applies round-memory tag filtering before critical-pair filtering** (§ Filter against round-memory tags) — `targets_unchanged_file: yes` without (a)+(b) justification auto-retracts; `regression_risk: yes` without a named failure mode downgrades severity.
 - **Stage 3 applies critical-pair policies before applying fixes.** Findings contradicting a policy are retracted, not relitigated.
 - **Stage 3 re-runs gates after applying fixes.** A fix that breaks a gate is `FIX_INTRODUCED_REGRESSION`, not a CLEAN-with-warning.
-- **Stage 3 verifies its own edits.** When a Stage 3 fix rewrites a comment, docstring, schema directive, or plan-prose body, the orchestrator runs LLM-judgment claim identification over the rewritten lines and verifies each identified claim against the repo. False claims emit `FIX_INTRODUCED_PREMISE_INVERSION` and block the verdict; no commits land until resolved. Verification runs main-thread (LLM judgment), not as a sub-agent.
-- **Stage 3 same-round focused re-prosecution is mandatory** when ANY of: orchestrator-applied Stage 3 fix count > 0, post-fix premise verification falsified-claim count > 0, new commits created by Stage 3 (HEAD changed). Skipping it lets persona-class defects in orchestrator-rewritten code/prose bake in and surface as fresh blockers next invocation. Bounded: exactly one re-pass on the diff hunks Stage 3 wrote.
-- **Stage 3 carry-forward consultation uses two priorities in order when the PR is feature-scoped** (any path under `features/<feature>/` touched, OR commit/PR-body cites a feature dir). Priority 1: consult `features/<feature>/decisions.md` for findings contradicting bound entries — drop them with citation. Priority 2: prior-blocker classification consistency check against `prior_blocker_audit`. Authority order: `decisions.md` > `recently_resolved_blockers` > prior verdict text. Non-feature-scoped PRs skip Priority 1 and go directly to Priority 2.
+- **Stage 3 verifies its own edits** (§ Post-fix premise verification) — a false claim in rewritten comment/docstring/schema/plan prose emits `FIX_INTRODUCED_PREMISE_INVERSION` and blocks the verdict; no commits land until resolved. Verification runs main-thread, not as a sub-agent.
+- **Stage 3 same-round focused re-prosecution is mandatory** when ANY of: orchestrator fix count > 0, falsified-claim count > 0, or HEAD changed (§ Same-round focused re-prosecution) — skipping it lets persona-class defects in the rewrite bake in unnoticed. Bounded to exactly one re-pass.
+- **Stage 3 carry-forward consultation runs two priorities in order on feature-scoped PRs** (§ Classify remaining unresolved findings): Priority 1 — bound `decisions.md` entries retract contradicting findings, with citation. Priority 2 — prior-blocker classification consistency against `prior_blocker_audit`. Authority: `decisions.md` > `recently_resolved_blockers` > prior verdict text. Non-feature-scoped PRs run Priority 2 only.
 - **Stage 3 enforces prior-blocker classification consistency.** A blocker class flip across invocations without justification is downgraded to `OPEN_QUESTION` so the user arbitrates.
-- **Stage 3 executes the PR's `## Test plan` and ticks it off before the verdict.** Every runnable item is run against the final post-fix HEAD; passing boxes are ticked and drifted counts corrected via `gh pr edit --body-file`; a failing item is fixed in-PR or escalated as a blocker (`FIX_INTRODUCED_REGRESSION` / `OPEN_QUESTION`). Re-running the generic gates is NOT a substitute — the test plan covers PR-specific surface the gates miss (a new CLI/script, the other workspace's suite, a `bash -n` parse, an operator exit-code check). Never tick a box for an item you did not run; never post the verdict with runnable items unexecuted. PR has no `## Test plan` → record `test_plan: none`.
-- **Stage 3 persists state file regardless of verdict, before posting the verdict.** APPROVED still gets written so the next invocation after additional commits applies round-memory gates correctly. State write uses the **Write** tool, not shell redirection.
+- **Stage 3 executes the PR's `## Test plan` and ticks it off before the verdict** (§ Execute the PR test plan) — never tick a box you didn't run, never post with runnable items unexecuted; a PR with no test plan records `test_plan: none`.
+- **Stage 3 persists state file regardless of verdict, before posting it** (§ Persist state file) — APPROVED still writes so the next invocation applies round-memory gates correctly. Uses the **Write** tool, not shell redirection.
 - **Class > line is a Stage 2 obligation.** Personas declare class + universe at finding time; Stage 3 fixes the entire universe.
 - **Never** mark APPROVED while any blocker class is non-empty.
 - **Never** weaken tests, types, or assertions to make gates green.
@@ -969,7 +971,7 @@ These hooks would convert SKILL.md compliance from "honor system" to "enforced."
 - **Very large diffs (>1000 lines):** review fully. Personas chunk their reading; orchestrator does not truncate the diff.
 - **PR depends on an unmerged dependency PR:** Stage 1 catches via `HALLUCINATION` findings. Surface as `OPEN_QUESTION` — user decides whether to merge dep first or scope this PR's gates to ignore missing identifiers.
 - **State file corrupted / unparseable:** if PR comments imply prior verdicts, enter state reconstruction (see Round Memory load). Otherwise treat as no prior state. Either way, surface `state_file_corrupt: <reason>` and overwrite on next persist.
-- **State file missing but PR has prior verdicts:** state reconstruction fires automatically (see Round Memory load). Tag `state_source: reconstructed_from_pr_comments`. Reconstruction is partial — `last_diff_files` may be empty if `last_head_sha` isn't in local refs (force-pushed and pruned), in which case round-memory file-hash comparison degrades gracefully and personas treat the invocation with full prosecution latitude. `recently_resolved_blockers` cannot be reconstructed from verdicts — accept one invocation of degraded prior-decision context. Prior_blockers ARE reconstructible from verdict comment text and provide most of the convergence value.
-- **State file disagrees with PR comments by > 1 invocation:** take the higher value, tag `state_file_resync: yes`. Common cause: cache cleared between invocations, or user invoked from a different machine.
-- **Force-push between invocations:** detected by the Round Memory load force-push-detection sub-pass. Round-memory file-hash diff still applies (blob shas match across history rewrites), but line-number-keyed prior_blockers may be stale — Stage 2 personas verify line numbers fresh. Auto-retraction is suppressed when `force_push_detected: true`.
+- **State file missing but PR has prior verdicts:** state reconstruction fires automatically — full procedure and its degraded-context caveats are in § Load prior state.
+- **State file disagrees with PR comments by > 1 invocation:** take the higher value, tag `state_file_resync: yes` (§ Load prior state).
+- **Force-push between invocations:** detected automatically (§ Force-push detection) — auto-retraction is suppressed and Stage 2 personas verify stale line numbers fresh.
 - **User wants to discard round-memory:** delete `~/.claude/cache/review-state/<repo-slug>__pr-<N>.json` manually before re-invoking. The skill does not auto-detect "the PR was rewritten" because the judgment is unreliable.

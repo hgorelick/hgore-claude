@@ -10,7 +10,7 @@ The root cause is that **"enumerate the universe" is passive and under-served by
 
 - **Propagated identity.** ONE root defect surfaces at N locations linked by a shared token: a renamed symbol used at 5 callsites, a schema column referenced in 3 files, a retired flag named in 4 places. The universe is found by grepping the token — every hit is the same wrong thing, and the existing "sections, files, callsites, derived names" enumeration already handles this well.
 
-- **Recurring category.** N *independent* defects of the same *kind*, NOT linked by any shared token: four chunks each with a distinct vague criterion, three Goals each failing outcome-scope parity, five sections each carrying review-attribution prose, every mutation missing the same guard. No grep finds these — the only way to enumerate them is an **active pass over every peer location**, asking of each "does the class live here too?" This is the notion personas systematically under-enumerate, because there is no token to grep and the passive "enumerate the universe" instruction does not force the peer-by-peer scan.
+- **Recurring category.** N *independent* defects of the same *kind*, not linked by any shared token: four chunks each with a distinct vague criterion, three Goals each failing outcome-scope parity, five sections each carrying review-attribution prose, every mutation missing the same guard. No grep finds these — the only way to enumerate them is an **active pass over every peer location**, asking of each "does the class live here too?" This is the notion personas systematically under-enumerate, because there is no token to grep and the passive "enumerate the universe" instruction does not force the peer-by-peer scan.
 
 `P-CLASS-SCOPE` already commits the design to "the universe must be right the first time — no Round-2 widens." This stage is the mechanism that makes that commitment real for the recurring-category notion: a **dedicated fan-out**, one sweep agent per distinct category, that exhaustively walks the peer-set so the whole class closes in the round it was discovered.
 
@@ -32,9 +32,9 @@ Group the surviving seed findings by their declared `class`. For each distinct c
 - **Sweep-eligible** when the class is a *recurring category* OR a *propagated identity* whose peer-set has cardinality > 1 — i.e. there exists more than one peer location where the class could live. The persona's `class_notion` and `peer_set` fields (see `agent-prompt.md` § Class sweep obligation) name this directly; when `peer_set` names a repeated structural unit (chunks, Goals, Non-goals, sections, acceptance criteria, mutations, callsites, changed files, …), it is sweep-eligible.
 - **Singleton — skip** when the class can, by its nature, live in exactly one place: "the plan has no rollback path," "the brief's single Problem statement is wrong," "this one cross-chunk seam is unregistered." A singleton has no peer-set to walk. Record it as `singleton: true` in the sweep block and do not spawn an agent.
 
-Do NOT skip a category because a persona already listed two instances — the sweep's job is to confirm the enumeration is *complete*, and a persona that found two may still have missed the third. The only skip is genuine singleton-ness.
+Do not skip a category because a persona already listed two instances — the sweep's job is to confirm the enumeration is *complete*, and a persona that found two may still have missed the third. The only skip is genuine singleton-ness.
 
-**The persona's declared `peer_set` is the sweep's starting point, never its bound.** Eligibility is decided on the declared peer-set, but the sweep agent's first mandatory step is to restate the class as its bare invariant and widen the peer-set to the broadest set that invariant applies to (§ The sweep, Method step 1). This matters at the eligibility gate too: a class declared `singleton` because its *declared* peer-set has one member is NOT a singleton if the bare invariant applies to a repeated unit. Before recording `singleton: true`, restate the invariant yourself and confirm the widest set really has cardinality 1 — "the plan has no rollback path" is a true singleton; "*this* gate condition can never be satisfied" is not, because the invariant applies to every gate condition. A misjudged singleton skips the stage entirely for that class, which is strictly worse than a sweep that walks a wide set and returns all-clean.
+**The persona's declared `peer_set` is the sweep's starting point, never its bound.** Eligibility is decided on the declared peer-set, but the sweep agent's first mandatory step is to restate the class as its bare invariant and widen the peer-set to the broadest set that invariant applies to (§ The sweep, Method step 1). This matters at the eligibility gate too: a class declared `singleton` because its *declared* peer-set has one member is not a singleton if the bare invariant applies to a repeated unit. Before recording `singleton: true`, restate the invariant yourself and confirm the widest set really has cardinality 1 — "the plan has no rollback path" is a true singleton; "*this* gate condition can never be satisfied" is not, because the invariant applies to every gate condition. A misjudged singleton skips the stage entirely for that class, which is strictly worse than a sweep that walks a wide set and returns all-clean.
 
 When the distinct-eligible-category count is large (> 8), group near-identical classes (same invariant property, different wording) under one sweep agent and **`log()` what was grouped** — never silently cap the fan-out (per `principles.md`'s no-silent-caps discipline). One category, one agent; many seeds of one category still spawn one agent.
 
@@ -44,7 +44,7 @@ For each sweep-eligible category, spawn **one** Agent with `model: "sonnet"` (pe
 
 ### Sweep-agent prompt template
 
-> You are running a **class sweep** on an adversarial review tribunal. You are NOT prosecuting the whole artifact — a persona already did that and found the seed(s) below. Your one job: given a defect *class* and the seed instance(s) that established it, find **every other instance of the same class** in the artifact, so the whole class is closed in this round instead of leaking one instance at a time across future rounds.
+> You are running a **class sweep** on an adversarial review tribunal. You are not prosecuting the whole artifact — a persona already did that and found the seed(s) below. Your one job: given a defect *class* and the seed instance(s) that established it, find **every other instance of the same class** in the artifact, so the whole class is closed in this round instead of leaking one instance at a time across future rounds.
 >
 > ## The class
 > - **Class (invariant property):** {class_name}
@@ -60,7 +60,7 @@ For each sweep-eligible category, spawn **one** Agent with `model: "sonnet"` (pe
 > ## Method
 > 1. **Challenge the handed peer-set before you walk it — this step is mandatory and comes first.** The peer-set above was declared by the persona who found the seed, and personas systematically declare it at the level of *the instance they found* rather than the level of *the invariant*. So: restate the class as its bare invariant property — "an X that lacks Y", "an X whose Y can never be Z" — stripped of every detail specific to the seed. Then ask: **what is the widest set of things in this artifact to which that invariant applies?** If that set is wider than the handed peer-set, **walk the wider one**, and record both sets in your output.
 >
->    A handed peer-set that names a *subtype* where the bare invariant applies to a *supertype* is the single most common way a sweep under-closes its class. Worked example, from a real round: a seed was filed as "a *cascade no-verdict outcome* routed to a blocking gate with no terminal state" and handed the peer-set "every cascade consumer × outcome" — 13 members. The bare invariant is "a blocking gate condition with a failure state that can never be exited," whose widest set is *every gate condition in the artifact* — 23 members. The sweep walked the handed 13, closed them correctly, and missed a CRITICAL sitting in the other 10; it surfaced a round later as a fresh blocker. Walking the supertype was free — same agent, same pass.
+>    A handed peer-set that names a *subtype* where the bare invariant applies to a *supertype* is the single most common way a sweep under-closes its class. Example: a seed filed as "a cascade no-verdict outcome routed to a blocking gate with no terminal state," handed the peer-set "every cascade consumer × outcome," has the bare invariant "a blocking gate condition with a failure state that can never be exited" — whose widest set is *every gate condition in the artifact*, not just the cascade ones. Walking only the handed subtype misses siblings outside it; walking the supertype costs nothing extra in the same pass.
 >
 >    Widening is not license to drift to a *different* class (step 6 still binds). It is license to apply the SAME invariant to every place it can hold. If you widen, say so explicitly and justify the supertype in one sentence; if the handed set is already the widest, say that too — a confirmed peer-set is a useful signal, not a non-answer.
 >
@@ -70,7 +70,7 @@ For each sweep-eligible category, spawn **one** Agent with `model: "sonnet"` (pe
 >    For **recurring_category**: walk EACH peer member and judge it against the class's invariant property — "does THIS member also exhibit the class?" Judge each member on its own evidence; do not assume uniformity in either direction.
 > 4. For every instance found (INCLUDING re-confirming the seeds), produce a finding row: `path_or_section`, verbatim `evidence` (quote the offending text with an anchor), `severity` (judge per-instance; default to the seed's severity when the instance is materially identical), and a concrete `proposed_fix` for that specific instance.
 > 5. For every peer member you checked and found **free** of the class, record it in `swept_clean` — this is the exhaustiveness proof. A sweep that lists 2 instances and 0 swept_clean members did not walk the peer-set.
-> 6. Stay inside the class. A sweep widens to genuine siblings of the SAME invariant property, each carrying its own evidence — NOT to "everything that looks vaguely similar" and NOT to a different defect class you happen to notice (that is a new persona finding, out of scope here). Per `P-CLASS-SCOPE`, an instance you cannot back with its own verbatim evidence is not an instance.
+> 6. Stay inside the class. A sweep widens to genuine siblings of the SAME invariant property, each carrying its own evidence — not to "everything that looks vaguely similar" and not to a different defect class you happen to notice (that is a new persona finding, out of scope here). Per `P-CLASS-SCOPE`, an instance you cannot back with its own verbatim evidence is not an instance.
 > 7. If, after walking the peer-set, the class genuinely has exactly one possible location (a true singleton the eligibility filter misjudged), return `singleton: true` and stop.
 >
 > ## Output
@@ -96,7 +96,7 @@ For each sweep-eligible category, spawn **one** Agent with `model: "sonnet"` (pe
 >   ...
 > ```
 >
-> Do NOT edit any files. Do NOT run gates. Return only the finding rows.
+> Do not edit any files. Do not run gates. Return only the finding rows.
 
 ## Orchestrator merge
 
@@ -151,4 +151,4 @@ For each class swept:
 
 ## Bounding
 
-Exactly one sweep pass per round. Siblings surfaced by the sweep do NOT spawn their own sweeps in the same round, even if a sibling suggests a fresh category — that category's seeds (if any) will have their own sweep from the seed grouping, and a genuinely-new category discovered only through a sibling lands in the verdict and is picked up next round. The one-pass cap is the natural backstop against an inner loop, exactly as it is for the same-round focused re-prosecution.
+Exactly one sweep pass per round. Siblings surfaced by the sweep do not spawn their own sweeps in the same round, even if a sibling suggests a fresh category — that category's seeds (if any) will have their own sweep from the seed grouping, and a genuinely-new category discovered only through a sibling lands in the verdict and is picked up next round. The one-pass cap is the natural backstop against an inner loop, exactly as it is for the same-round focused re-prosecution.

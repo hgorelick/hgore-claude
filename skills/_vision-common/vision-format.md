@@ -33,7 +33,7 @@ Sections are **named**; where a vision numbers them, the number is a stable cita
 ```markdown
 # <Product> — Product Vision
 
-<!-- Status frontmatter is OPTIONAL and binary. Set to `needs-user-input` ONLY when the
+<!-- Status frontmatter is OPTIONAL and binary. Set to `needs-user-input` only when the
      document is mid-cycle (auto-managed by /vision-author's NEEDS_USER_INPUT path). Otherwise omit. -->
 <!-- Status: needs-user-input -->  <!-- only when mid-cycle -->
 
@@ -80,7 +80,7 @@ an earlier answer differed does not.>
 <The single question that decides whether the product is working. One paragraph, falsifiable,
 phrased so a build can be held against it.>
 
-## <N>. The spec map                   <!-- ALWAYS the last section -->
+## <N>. The spec map                   <!-- always the last section -->
 
 <Per § The spec map below.>
 ```
@@ -139,7 +139,7 @@ it defines.>
 - **Slugs are backticked wherever they are referenced** — in the entry heading, in each split-line bullet, and in **Depends on**. An entry with no dependencies writes `none`.
 - **Slugs are concern-named kebab-case.** No `phase-N`, no `step-N`, no `NN-` prefix — numbering is never a naming scheme, and authoring order is read off the dependency edges.
 - **A name that is unsettled says so** in the heading, after the settled part, with candidates marked as illustrative: ``### `terrain` — name unsettled; `ecology` is illustrative``. Names are minted only on an explicit director call, and the spec's folder does not exist until authoring. The marker is **format, not state** — it says what the entry's heading permanently is until a director mints the name, so it is carved out of the map's status-token scan and never files `DECOMPOSITION_STATUS_LEAK`.
-- **Split lines are predicates, not lists.** One sentence that decides, for any rule not yet written, which side of the seam it lands on. A split line phrased as an enumeration of what is already assigned classifies nothing new and is a defect; a seam needing two predicates against the same neighbor is two seams, and the entry it splits is two specs. The bar and the failure shapes are in `decomposition-principles.md` § Split-line predicates.
+- **Split lines are predicates, not lists**, per `decomposition-principles.md` § Split-line predicates — the applicability bar and the three failure shapes (examples-not-a-test, a predicate two seams both satisfy, a seam needing two predicates) apply here unchanged.
 - **Every neighbor named under Depends on carries a split line against it**, and every slug either field names has its own entry in the map. No entry depends on itself.
 - **Cycles are legal.** Two specs that genuinely need each other are resolved by a stated assumption on the earlier-authored side, written into that side's **Depends on** field, never by deleting the edge.
 
@@ -156,7 +156,7 @@ One map-level block, last, after every entry:
 
 The block is never empty and never absent. Where every section, term, ledger item, and cut-list item is owned, it says so in one line — the articulated answer is the deliverable, and an empty block reads identically to an unexamined one.
 
-Coverage disposition is two-state and admits no third: every unit is claimed by an entry or named here. Silence is never coverage. The enumeration runs from `vision.md` itself — **every** section, every bound vocabulary term, every decision-ledger item, every cut-list item — never from the map, so an omitted unit is falsifiable rather than invisible. Overview, framing, and delivery sections are units on the same terms as mechanism sections; a spec is rarely their definition site, so the block names them explicitly.
+Coverage disposition follows `decomposition-principles.md` § The coverage map, read through its Vision-layer column: two-state, admits no third, enumerated from `vision.md` itself — never from the map — so an omitted unit is falsifiable rather than invisible. Overview, framing, and delivery sections are units on the same terms as mechanism sections, and the block names them explicitly since a spec is rarely their definition site.
 
 ### Truth versus state
 
@@ -164,11 +164,9 @@ Per `decomposition-principles.md` § Truth versus state, one predicate decides w
 
 > **Vision says what is permanently true about the decomposition. The roster says where the work stands right now.**
 
-`vision.md` carries the set of specs, ownership, split lines, dependency edges, and coverage. Nothing in it changes when a spec ships. **`specs/README.md`** is vision's state sidecar and carries everything that churns: shipped / next / owed status, what a shipped spec holds **on loan** and for whom, the hoist list each owed spec pulls at its authoring pass, dated parked items with the pointer to where each binds today, and pending upstream amendments awaiting a director call. Its canonical shape is § The roster below.
+`vision.md` carries the set of specs, ownership, split lines, dependency edges, and coverage — nothing in it changes when a spec ships. **`specs/README.md`** is vision's state sidecar, carrying everything that churns; its canonical shape is § The roster below.
 
-The two read together cleanly. Vision states which spec owns a surface; the roster records who is holding that surface until the owner is authored. Vision is the end state; the roster is today's deviation from it.
-
-Status tokens are therefore **banned inside the map section** — `shipped`, `owed`, `next`, `in flight`, `parked`, `on loan`, `TODO`, dates, counts of what exists yet, and any pointer to a folder's existence. A surface another spec owns renders as owned by that spec's entry, never as parked or deferred; that the owning spec has not been written is state.
+Status tokens are **banned inside the map section** per that section's list, plus `owed` (vision-layer-only banned vocabulary — the spec layer's mandated stub field carries the word legitimately). A surface another spec owns renders as owned by that spec's entry, never as parked or deferred; that the owning spec has not been written is state.
 
 ## The roster — `specs/README.md`
 
@@ -231,10 +229,10 @@ Vision is the root, so its verifiable claims skew differently from a spec's:
 
 ## Personas
 
-- **`/vision-author`** self-prosecution: **product** (coherence, scope, contradiction with the invariant ledger) + **architecture** (internal consistency, whether the decomposition is buildable) + the project's **domain-ownership persona** — the one whose domain decides where a mechanism belongs (`game-design.md` in a game project). Boundary questions at this layer are design-ownership questions, so that seat is not optional where the project has one.
+- **`/vision-author`** runs no personas. Its judgment check is the imagined-spec-author dry run. Every persona lens runs in `/vision-review`.
 - **`/vision-review`** default tribunal: **product + architecture + ai-development** (the plan-quality lens — coverage falsifiability, banned content, drift into spec detail) + the domain-ownership persona where the project carries one.
 
-Persona files are **project-scoped**: both skills resolve `personas/<name>.md` from the **root of the project vision belongs to** (`git rev-parse --show-toplevel`), never the skill directory. A project authoring or reviewing its own vision must carry its own `personas/`; a project with no `personas/` directory cannot be self-prosecuted or reviewed until it has one.
+Persona files are **project-scoped**: `/vision-review` resolves `personas/<name>.md` from the **root of the project vision belongs to** (`git rev-parse --show-toplevel`), never the skill directory. A project reviewing its own vision must carry its own `personas/`; a project with no `personas/` directory cannot be reviewed until it has one.
 
 ## Sidecar keying
 

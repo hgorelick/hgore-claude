@@ -11,7 +11,7 @@ Every other discovery path in the review pipeline is one of two kinds:
 
 The Class Sweep multiplies the second: given one instance a persona filed, it closes the whole class. That is its stated design — it is a finding-**expansion** pass, seeded from surviving findings. Which means **a defect class with zero filed instances is invisible to it.** Multiplying zero recall gives zero coverage, and no compliance check fires, because there was no seed to be incomplete about.
 
-This is not a hypothetical. A real round shipped a `CLOSED`-adjacent verdict while carrying a CRITICAL defect that made an irreversible launch step permanently unreachable: a gate condition whose failure state could never be exited. Three personas read the artifact in full and none filed it; the Class Sweep therefore never looked at the gate table; the Imagined-Implementer had simulated a different chunk. It surfaced only when someone later enumerated *every gate condition* and asked the same question of each. That enumeration cost one agent.
+This is not hypothetical: a near-`CLOSED` round once shipped a CRITICAL unsatisfiable gate condition — an irreversible launch step permanently unreachable — that no persona, the Class Sweep, or the Imagined-Implementer caught, because nothing had seeded a finding against it. It surfaced only when someone enumerated every gate condition by hand and asked the same question of each.
 
 The Structural Sweep is that enumeration, promoted to a stage: **an unseeded, exhaustive pass over a universe derived from the artifact's own shape, asking one fixed question of every cell.** It finds classes nobody filed.
 
@@ -31,7 +31,7 @@ If a proposed universe fails any of the three, do not add it. An open-ended univ
 
 ### Universe L — condition liveness (run wherever the artifact asserts conditions that must hold)
 
-**Members: every condition the artifact asserts must hold — NOT only the ones written as gates.** The defect this universe targets is *a required condition that can never be satisfied*, and that shape is indifferent to which section heading it sits under. Enumerate all of:
+**Members: every condition the artifact asserts must hold — not only the ones written as gates.** The defect this universe targets is *a required condition that can never be satisfied*, and that shape is indifferent to which section heading it sits under. Enumerate all of:
 
 - every manual-gate table row × every condition it asserts;
 - every scripted or automated gate (completion checks, post-run audits, coverage gates) × every condition;
@@ -46,7 +46,7 @@ Scoping this universe to gate-table rows alone was an early draft's mistake and 
 
 **The question, asked of every member:** is there a reachable state in which this condition can never be satisfied — no matter how many re-runs — with no specified remedy? Equivalently: from every failing state, name the terminating path to a passing state. A failing state with no named exit is an **absorbing state**; when the condition blocks an irreversible or one-shot step, that is a CRITICAL.
 
-**Mandatory trace procedure — do this per member; do NOT judge a condition by reading only its own sentence.** This is the step the universe lives or dies on. The defect that motivated this stage was invisible to three careful readers precisely because it was *not* visible in the condition's own text — the condition read as prudent, and only became unsatisfiable through two other sections. So for every member:
+**Mandatory trace procedure — do this per member; do not judge a condition by reading only its own sentence.** This is the step the universe lives or dies on: the motivating defect read as prudent in isolation and only became unsatisfiable through two other sections it depended on. So for every member:
 
 1. **Enumerate every term the condition references** — every named predicate, marker, flag, column, state, count, or defined phrase.
 2. **Locate each term's definition** wherever it lives in the artifact, and quote it. A term used in a condition but defined three sections away is the normal case, not an edge case.
@@ -55,7 +55,7 @@ Scoping this universe to gate-table rows alone was an early draft's mistake and 
 
 A cell judged without steps 1–3 is not judged. If you find yourself clearing a condition because "it looks reasonable," you have skipped the procedure.
 
-**Why this universe is the flagship.** A required condition is a liveness obligation, and liveness is exactly the property that reads as safety when checked one condition at a time. Each one looks prudent in isolation; the defect appears only when you ask whether it is satisfiable from every reachable state, given every other thing the artifact requires. Reviewers reliably read such conditions as protections rather than as obligations, which is why this universe has the worst recall-to-consequence ratio in the pipeline.
+**Why this universe is the flagship.** A required condition is a liveness obligation, and liveness reads as safety when checked one condition at a time — the defect appears only when you ask whether it is satisfiable from every reachable state, given everything else the artifact requires. That is why this universe has the worst recall-to-consequence ratio in the pipeline.
 
 **Legitimate closures** (a cell is CLOSED, not a GAP, when any hold): a re-run genuinely produces a different outcome because the cause was transient; a named operator action resolves it; an exempting marker or disposition reaches it; a **disclosed** accepted residual covers it. "The operator would work something out" is a GAP — the remedy must be specified.
 
@@ -67,7 +67,7 @@ A cell judged without steps 1–3 is not judged. If you find yourself clearing a
 
 **The question, asked of every cell:** does this path carry this protection? Mark **HAS** (quote the specifying text), **N/A** (structurally inapplicable — say why in a clause), or **GAP**. Be strict about the distinction: *"the operator would not do that"* is a GAP; N/A means the protection **cannot** apply, as input validation cannot apply to a path that takes no input.
 
-**Why this universe.** When a new path to an existing dangerous effect is added — an operator flag beside an automated pass, a second write route, a bypass for a special case — it inherits the *shape* of its model but not necessarily the *protections*, and each missing protection surfaces as its own separate round. The matrix closes all of them at once.
+**Why this universe.** A new path to an existing dangerous effect inherits the *shape* of its model but not necessarily the *protections*, and each missing protection would otherwise surface as its own separate round. The matrix closes all of them at once.
 
 **Membership stability (mandatory — this universe's known weakness).** Universe P's members are *inductively derived* rather than read off a fixed structure, which makes it the one universe whose membership can drift between rounds on an unchanged artifact — and an unstable universe produces arguable findings that train the reader to ignore the stage. So the derived protection list is **recorded in state and carried forward as the baseline**: round N+1 is handed round N's list and may only *add* to it (with a one-line justification per addition), never silently drop or re-derive from scratch. A protection that genuinely no longer applies is removed explicitly, with its reason recorded. Two consequences: the universe becomes auditable across rounds, and a round cannot quietly narrow the obligation set to make a GAP disappear. If the handed list is empty (first run), derive it and record it as the baseline.
 
@@ -80,6 +80,18 @@ A cell judged without steps 1–3 is not judged. If you find yourself clearing a
 Distinct from Universe L, which asks whether a criterion is *satisfiable*. This asks whether satisfaction is *detectable*. A criterion can pass L and fail A.
 
 **Legitimate closures:** the criterion names its observation; or it restates a criterion observed elsewhere in the same plan (name that one). "It will be obvious" is a GAP.
+
+### Universe W — written-fact integrity (chunk-plan layer; adoptable at PR layer)
+
+**Members:** every discrete fact the chunk writes into a shared or persistent structure — a grant pointer, a disposition or enum field, a collection/surface membership, a relocated or minted id, a recorded count or mapping. Enumerate from the chunk's §Owns write-set and the code it edits, not from what a persona happened to file.
+
+**The question, asked of every member:** is there a check that fails when this fact is **structurally well-formed but its specific value is wrong** — points at a wrong-but-valid target, collides with an existing id, names the wrong member of a same-shaped set — OR is that correctness check **legitimately deferred to a named acceptance/sink chunk** (the DAG sink that owns the exhaustive completeness proof, or a bound `decisions.md` entry, per `principles.md` § Completeness lives at the sink)? A written fact with **neither** a value-distinguishing gate **nor** a named sink deferral is a GAP.
+
+**Why this universe.** Left to seeded discovery this class leaks one sibling per round: a persona flags one wrong-but-valid write, the sweep closes that kind, and next round a different written fact surfaces the same invariant one level over — a wrong-but-well-formed value reads as safe in every single-fact review, exactly like Universe L's liveness. Enumerating **every written fact** and asking the one question of each closes the whole class unseeded. It is the structural counterpart to `principles.md` § Completeness lives at the sink: most cells resolve to "deferred to the sink," the chunk's own written facts get chunk gates, and the split becomes verifiable in one pass instead of relitigated per round.
+
+Distinct from Universe A: A asks whether an acceptance *criterion* is observable; W asks whether a *written fact* has a value-correctness gate or a named deferral. Different member sets, related questions. A fact can be named by an observable criterion (passes A) whose observation still cannot tell the right value from a wrong-but-valid one (fails W) — that is precisely the same-family-transpose shape.
+
+**Legitimate closures:** a chunk-level gate distinguishes a wrong-but-valid value (quote it); OR the correctness check is owned by a named sink chunk or a bound decision (record which — deferral is a closure, not a gap); OR the fact has no wrong-but-valid failure mode because any wrong value is malformed and crashes loudly at a read (say which read). "A reviewer would notice a wrong value in the diff" is a GAP.
 
 ### Universe T — changed-surface test coverage (PR layer)
 
@@ -95,7 +107,7 @@ Distinct from Universe L, which asks whether a criterion is *satisfiable*. This 
 
 **The question:** does this path perform its authentication and authorization checks, in the project's established pattern, before it mutates? Read the project's own convention (its `CLAUDE.md`, a sibling resolver) and judge against that, not a generic notion of auth.
 
-**Why this is a universe and not a persona's job.** Auth is the canonical case of a check that is *individually* obvious and *collectively* forgotten: a reviewer reads a new mutation, sees the surrounding pattern, and assumes it applies. Enumerating every mutation and asking once per mutation is the only way the omission surfaces. A GAP here is high-severity by default.
+**Why this is a universe and not a persona's job.** Auth is *individually* obvious and *collectively* forgotten: a reviewer reads a new mutation, sees the surrounding pattern, and assumes it applies. Enumerating every mutation and asking once per mutation is the only way the omission surfaces. A GAP here is high-severity by default.
 
 ### Candidate universes not yet adopted
 
@@ -111,7 +123,7 @@ These plausibly pass the three-part test but have not been validated in a real r
 | Layer | Universes |
 |---|---|
 | engineering-plan | **L** (condition liveness), **P** (protection parity) |
-| chunk-plan | **L** (over the chunk's acceptance criteria and any gate it defines), **A** (observability) |
+| chunk-plan | **L** (over the chunk's acceptance criteria and any gate it defines), **A** (observability), **W** (written-fact integrity) |
 | PR | **L** (over guards/assertions in the diff — a permanently-unsatisfiable or dead guard), **T** (changed-surface tests), **Z** (mutation authorization) |
 | brief, spec | none adopted — Stage 1.5 already covers the brief's Goal domain exhaustively, and no spec universe is validated |
 
@@ -120,7 +132,7 @@ Universe L is the one universe that applies at every layer where the artifact as
 ## Where the stage sits
 
 - **After** Ground Truth (so verified facts are available and not re-derived) and after the finding-producing stages.
-- **After any short-circuit that would abort the round** — a RESET corroboration short-circuit, a baseline-red stop — for exactly the reason the Class Sweep sits there: a round that is about to stop does not pay for a sweep. This stage is spawned at the same point in the pipeline as the Class Sweep and is subject to the same cost-avoidance rule; it is *not* exempt, and it is **not** run concurrently with persona prosecution even though being unseeded would technically allow it. Consistency with the sibling stage and not paying on an aborted round both beat the wall-clock saving.
+- **After any short-circuit that would abort the round** — a RESET corroboration short-circuit, a baseline-red stop — for exactly the reason the Class Sweep sits there: a round that is about to stop does not pay for a sweep. This stage is spawned at the same point in the pipeline as the Class Sweep and is subject to the same cost-avoidance rule; it is *not* exempt, and it is **not** run concurrently with persona prosecution even though being unseeded would technically allow it.
 - **Alongside the Class Sweep**, and independent of it: the Class Sweep expands what was found, this stage discovers what was not. Neither is a substitute for the other, and **this stage runs even when the round produced zero findings** — that is the whole point, and it is the one respect in which it differs from its sibling.
 - **Before** the orchestrator consolidates, so a GAP is fixed or escalated in the same pass as everything else.
 - **Skipped** only when the layer has no qualifying universe (e.g. an artifact with no gates skips Universe L). Record the skip and its reason; never skip silently.
@@ -156,7 +168,7 @@ One Agent per universe, `model: "sonnet"` (per `principles.md` § Station model 
 >
 > ## Calibration
 >
-> This cuts both ways, hard. A false GAP costs the director a round exactly as much as a missed one, and this stage's credibility depends on its gaps being real — it runs every round, so a stage that cries wolf gets ignored precisely when it is right. Equally: do not soften a real gap to look agreeable. The defect this stage exists to catch was severe enough to make an irreversible step permanently unreachable, and three careful readers missed it.
+> This cuts both ways, hard. A false GAP costs the director a round exactly as much as a missed one, and this stage's credibility depends on its gaps being real — it runs every round, so a stage that cries wolf gets ignored precisely when it is right. Equally: do not soften a real gap to look agreeable. The defect this stage exists to catch was severe enough to make an irreversible step permanently unreachable.
 >
 > Prefer "CLOSED, and here is the exit path I found" over a hedge. If a cell's status genuinely cannot be determined from the artifact, say `UNDETERMINED` and name what would settle it — do not round it to either side.
 >
@@ -184,7 +196,7 @@ One Agent per universe, `model: "sonnet"` (per `principles.md` § Station model 
 > rationale: {one paragraph — confidence the enumeration is complete, and anything undeterminable}
 > ```
 >
-> Do NOT edit files. Do NOT run gates. Return only the matrix.
+> Do not edit files. Do not run gates. Return only the matrix.
 
 ## Orchestrator merge
 
@@ -236,7 +248,7 @@ An all-clean structural sweep is reported, not omitted. It is the evidence that 
 
 ## Compliance self-check line (hosting skill adds to its pre-verdict gate)
 
-- **Did the Structural Sweep run every applicable universe?** `structural_sweep.ran` is true whenever the layer has at least one qualifying universe; `universes_run` + `universes_skipped` + `universes_inherited_clean` accounts for **every** universe the host skill declares, with a reason recorded per skip and a `from_round` per inheritance; every run universe records `members_enumerated`, a non-empty `cells` list, and a non-empty `sections_read`; every universe carrying a trace procedure has a non-empty `traced` field on each cell (a cell with an empty `traced` was judged on the member's own text alone — re-run that universe); Universe P records the `protection_baseline` it was handed plus any additions with justifications; and every GAP appears in the consolidated fix set or in a blocker. A universe recorded `inherited_clean` without a stored `sections_read` from the inherited round is non-compliant — inheritance is unverifiable without it, so re-run. **This stage's completion is NOT contingent on the round having produced findings** — a round with zero persona findings still runs it, and a verdict that reports no structural sweep on a gated artifact is incomplete regardless of how clean the rest of the round looked.
+- **Did the Structural Sweep run every applicable universe?** `structural_sweep.ran` is true whenever the layer has at least one qualifying universe; `universes_run` + `universes_skipped` + `universes_inherited_clean` accounts for **every** universe the host skill declares, with a reason recorded per skip and a `from_round` per inheritance; every run universe records `members_enumerated`, a non-empty `cells` list, and a non-empty `sections_read`; every universe carrying a trace procedure has a non-empty `traced` field on each cell (a cell with an empty `traced` was judged on the member's own text alone — re-run that universe); Universe P records the `protection_baseline` it was handed plus any additions with justifications; and every GAP appears in the consolidated fix set or in a blocker. A universe recorded `inherited_clean` without a stored `sections_read` from the inherited round is non-compliant — inheritance is unverifiable without it, so re-run. **This stage's completion is not contingent on the round having produced findings** — a round with zero persona findings still runs it, and a verdict that reports no structural sweep on a gated artifact is incomplete regardless of how clean the rest of the round looked.
 
 ## Bounding
 

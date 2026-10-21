@@ -38,7 +38,7 @@ A lean universal core (always present) plus optional sections (present when the 
 ```markdown
 # <Product> — Product Spec
 
-<!-- Status frontmatter is OPTIONAL and binary. Set to `needs-user-input` ONLY when the
+<!-- Status frontmatter is OPTIONAL and binary. Set to `needs-user-input` only when the
      spec is mid-cycle (auto-managed by /spec-author's NEEDS_USER_INPUT path). Otherwise omit. -->
 <!-- Status: needs-user-input -->  <!-- only when mid-cycle -->
 
@@ -58,7 +58,7 @@ a load-bearing noun elsewhere in the spec.>
 
 ## Invariants & business rules
 
-- **<Rule name>.** <A checkable condition the system MUST enforce, stated as an observable
+- **<Rule name>.** <A checkable condition the system must enforce, stated as an observable
   rule, not an aspiration. This is what briefs trace Goals to and what code must honor.>
 - ...
 
@@ -71,7 +71,7 @@ a load-bearing noun elsewhere in the spec.>
 
 ## Non-goals & scope bounds
 
-- **<Non-goal>.** <What the product deliberately does NOT do, at the product level. A real
+- **<Non-goal>.** <What the product deliberately does not do, at the product level. A real
   scope kill the product could plausibly have included, not a platitude.>
 - ...
 
@@ -148,7 +148,7 @@ A section that does not apply is **omitted**, not stubbed with "N/A".
 
 **Required of every spec**, with all four subsections in the order above. It sits after Non-goals so a stub can name its inherited exclusions by reference, and before the Glossary. It is the spec's decomposition into briefs — the same way an engineering plan's required shape includes its chunk DAG — so `/brief-author` reads a slice already cut rather than re-deriving one. The machinery is shared with the vision layer and defined once in `~/.claude/skills/_decompose-common/decomposition-principles.md`; what follows is the shape, not a second copy of the rules.
 
-**Seams.** Each named, each carrying its split-line predicate — one sentence that decides, for any rule the spec does not contain, which side it lands on. A seam without one is a boundary nobody can apply to the next unit. Where `vision.md` exists, a seam against a neighboring spec restates that neighbor's split line from the map rather than inventing a second one.
+**Seams.** Each named, carrying its split-line predicate per `decomposition-principles.md` § Split-line predicates. Where `vision.md` exists, a seam against a neighboring spec restates that neighbor's split line from the map rather than inventing a second one.
 
 **Briefs.** One row each: slug, one-line scope, intent, dependencies. Slugs are concern-named kebab-case; the position-encoded shapes `/plan-lint` already rejects (`phase-N`, `step-N`, `NN-`) are forbidden here too, and there are no wave numbers — parallelism is read off the edges. `Depends on` means this brief's scope reads a rule the named brief binds; the graph must be acyclic and every slug it references must appear in the table.
 
@@ -165,19 +165,15 @@ A **conformance brief** is required whenever an invariant's falsifier ranges ove
 
 **A brief's slug is its feature directory name.** The slug in the Briefs table, the block heading in Scope stubs, and the directory holding the brief are one string: `features/<slug>/brief.md`. That is the lookup every downstream skill uses in both directions — a stub is found from a feature directory, and a feature directory from a table row. A Briefs-table row naming no feature directory, or a feature directory named by no row, is the mismatch to flag.
 
-**Coverage.** Every spec unit maps to the brief claiming it or the seam excluding it. Units are enumerated mechanically, never chosen: every invariant under Invariants & business rules, every Feature area, every Non-goal, and every Domain-model or Glossary term owing authored content. Disposition is two-state — claimed by a slug, or excluded — and admits no third; a unit with neither is a blocker, never a row the spec carries.
+**Coverage.** Disposition and rendering follow `decomposition-principles.md` § The coverage map, read through its Spec-layer column: the mechanical enumeration source, the two-state claimed-versus-excluded rule (no third state), the two named exclusion forms (`excluded by <seam name>`, `structural — no brief could trespass it`, `Director review — <reason>`), and per-invariant proof ownership. The conformance brief may hold the Proof cell for an invariant whose falsifier ranges over more than one brief.
 
-`excluded by <seam name>` is the ordinary rendering of exclusion, and two named forms carry it where a column takes a different shape: a Non-goal no brief could reach reads `structural — no brief could trespass it` in its Brief cell, and a check no authored artifact could carry reads `Director review — <reason>` in its Proof cell. Both are exclusion written in that column's terms; neither is a third state, because the rule that admits no third is claimed-versus-excluded.
-
-**Proof** names the brief owning that invariant's falsifier, one at a time rather than pooled into a sink. An invariant whose falsifier ranges over more than one brief is **claimed by the conformance brief** in the Brief column — the sink owns the check no single delivering brief can hold — and its Proof cell may name that brief too.
-
-**The section carries no state.** Which briefs exist as folders, which are in flight, which shipped, which surface awaits a spec nobody has written — all of it lives in `features/README.md`. The section says which side of a boundary a unit sits on; the sidecar says where that unit is in the pipeline. So "parked", "on loan", "shipped", "next", and dates never appear here. A unit another domain owns renders as excluded by a named seam with its predicate, which is true whether or not that domain's spec has been written.
+**The section carries no state**, per `decomposition-principles.md` § Truth versus state — which briefs exist as folders, are in flight, or have shipped lives in `features/README.md`, never here.
 
 ## Drafting rules
 
 - **Each invariant states a checkable condition.** "Scores are locked until the user has 5 rankings in a category" is verifiable; "the scoring feels fair" is not. An invariant's checkability is what lets a brief Goal trace to it and a reviewer prosecute against it.
 - **Define a load-bearing term before using it.** A noun the spec leans on (a domain concept, a cohort, a state) is defined in Domain model or Glossary before it appears as a load-bearing term in Invariants / Feature areas. Undefined load-bearing terms force downstream authors to invent the definition.
-- **WHAT, not HOW.** The spec names product-visible rules and the system's conceptual structure. It does NOT name file paths, schema columns, function signatures, framework choices, or chunk decomposition — those are engineering-plan and chunk-plan territory. The spec *does* carry precise product rules (e.g., a score formula, a threshold) when the rule is itself the product contract; precision about a *rule* is not implementation creep, but a path/identifier/SQL fragment is.
+- **WHAT, not HOW.** The spec names product-visible rules and the system's conceptual structure. It does not name file paths, schema columns, function signatures, framework choices, or chunk decomposition — those are engineering-plan and chunk-plan territory. The spec *does* carry precise product rules (e.g., a score formula, a threshold) when the rule is itself the product contract; precision about a *rule* is not implementation creep, but a path/identifier/SQL fragment is.
 - **Sections must not contradict each other.** A rule in Invariants, a behavior in Feature areas, and a definition in Domain model must agree. Internal contradiction is the spec's highest-severity defect class, because every descendant inherits the contradiction.
 - **Honor the invariant ledger.** A spec claim that contradicts a bound invariant in `CLAUDE.md` or project memory is a conflict to surface (amend the spec, or amend the ledger out-of-band) — never a silent override.
 - **Name the domain when an invariant or feature area quantifies over one.** "every", "all", "across", "any surface", "going forward" must name the concrete domain ranged over (which surfaces, media types, cohorts, call paths). An unnamed domain cannot be checked for coverage downstream.
@@ -198,10 +194,10 @@ The spec sits at or near the root of the artifact chain — the root where there
 
 ## Personas
 
-- **`/spec-author`** self-prosecution: **product** (coherence, scope, contradiction with the invariant ledger) + **architecture** (internal consistency, domain-model soundness, buildability of the committed system).
+- **`/spec-author`** runs no personas. Its judgment check is the imagined-brief-author dry run.
 - **`/spec-review`** default tribunal: **product + architecture + ai-development** (the plan-quality lens — invariant verifiability, banned content, drift into implementation detail).
 
-Persona files are **project-scoped**: both skills resolve `personas/<name>.md` from the **root of the project the spec belongs to** (`git rev-parse --show-toplevel`), never the skill directory — so prosecution is always grounded in the reviewed project's own domain personas (an orchestration tool's personas prosecute orchestration concerns, not a consumer app's). A project authoring/reviewing its own spec must carry its own `personas/`; a project with no `personas/` directory cannot be self-prosecuted or reviewed until it has one.
+Persona files are **project-scoped**: `/spec-review` resolves `personas/<name>.md` from the **root of the project the spec belongs to** (`git rev-parse --show-toplevel`), never the skill directory — so prosecution is always grounded in the reviewed project's own domain personas (an orchestration tool's personas prosecute orchestration concerns, not a consumer app's). A project reviewing its own spec must carry its own `personas/`; a project with no `personas/` directory cannot be reviewed until it has one.
 
 ## Sidecar keying
 

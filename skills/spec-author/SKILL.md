@@ -1,6 +1,6 @@
 ---
 name: spec-author
-description: Writes or rewrites a `spec.md` — the source-of-truth every brief, engineering plan, and chunk plan descends from, including the decomposition that cuts its briefs — applying ground-truth verification and self-prosecution at write time rather than review time. Run once per cycle, then `/spec-review`. Sister to `/vision-author`, `/brief-author`, `/engineering-plan-author`, `/plan-author`.
+description: Writes or rewrites a `spec.md` — the source-of-truth every brief, engineering plan, and chunk plan descends from, including the decomposition that cuts its briefs — applying ground-truth verification and an imagined-brief-author dry run at write time rather than review time. Run once per cycle, then `/spec-review`. Sister to `/vision-author`, `/brief-author`, `/engineering-plan-author`, `/plan-author`.
 user-invocable: true
 ---
 
@@ -8,7 +8,7 @@ user-invocable: true
 
 Produces or rewrites a `spec.md` with the same prosecution rigor `/spec-review` applies, but front-loaded at write time.
 
-The spec is the **source-of-truth of its own system**: every downstream artifact — every brief, engineering plan, chunk plan, and line of code under that system — descends from it. A spec that contradicts its own invariants, invents a capability, leaves a load-bearing term undefined, or smuggles in a rule that contradicts the project's bound-invariant ledger will cascade through *every* feature, and the downstream review machinery repairs the descendants, never the spec itself. This skill makes the spec the cleanest artifact in the project.
+The spec is the **source-of-truth of its own system**: every downstream artifact — every brief, engineering plan, chunk plan, and line of code under that system — descends from it. A defect here cascades through every feature below it, and surfacing it downstream never repairs the spec itself. This skill makes the spec the cleanest artifact in the project.
 
 It also cuts the briefs. `## Decomposition` is required format of every spec — the seams, the brief roster, the scope stubs `/brief-author` consumes, and the coverage table proving no spec unit fell through — so the decomposition is authored and prosecuted here rather than re-derived one brief at a time downstream.
 
@@ -18,7 +18,7 @@ The canonical spec shape and drafting rules live in `~/.claude/skills/_spec-comm
 
 - `$ARGUMENTS` (optional):
   - `<slug>` or `<path>` — which spec to author. See § Spec resolution.
-  - `--draft` — quick-exploration mode; skip the Decomposition conformance gate, ground-truth, and self-prosecution, with the Shape and Lint gates reporting instead of blocking; emit a sidecar marked `authoring_mode: "draft"` (unhardened by choice; downstream reviewers warn rather than refuse).
+  - `--draft` — quick-exploration mode; skip the Decomposition conformance gate, ground-truth, and the imagined-brief-author dry run, with the Shape and Lint gates reporting instead of blocking; emit a sidecar marked `authoring_mode: "draft"` (unhardened by choice; downstream reviewers warn rather than refuse).
 
 ### Spec resolution
 
@@ -55,7 +55,7 @@ Per `_spec-common/spec-format.md` § Sidecar keying, gated on `vision.md` at the
 
 ```
 State load (deterministic; ~5 seconds)
-  ├─ mkdir -p ~/.claude/cache/author-state (Write does NOT auto-create parents)
+  ├─ mkdir -p ~/.claude/cache/author-state (Write does not auto-create parents)
   ├─ Resolve the spec per § Spec resolution; derive <project>, <spec-slug>, and the vision gate
   ├─ Read sidecar at the § Sidecar location key (if exists)
   ├─ Read review-state at the matching ~/.claude/cache/review-state/ key (if exists — warm carry-forward)
@@ -72,13 +72,13 @@ Source ingest (deterministic; ~30 seconds)
   ├─ Read the spec's decisions log Active entries + specs/decisions.md (mandatory under vision.md)
   ├─ Read features/README.md and specs/README.md where present (state sidecars, never truth)
   ├─ Read external-API wrapper code for any third-party service the product integrates (for V5 claims)
-  └─ Build the invariants ledger the spec MUST honor (the prosecution target for the product persona)
+  └─ Build the invariants ledger the spec must honor (checked at Ground-truth audit; `/spec-review`'s product persona prosecutes against it)
 
-Seam alignment (director call; runs ONLY when a seam is unbound)
+Seam alignment (director call; runs only when a seam is unbound)
   ├─ Skip — and record the skip — when Active bound entries already cover every seam
   ├─ Two or three named directions, each stating its split-line predicate, rough brief count, seam placement
   ├─ A seam that only lands if another spec section changes → file SPEC_AMENDMENT_NEEDED and stop
-  ├─ One AskUserQuestion with a stated pick (_decompose-common § Director arbitration)
+  ├─ One plain-text question with a stated pick, no popup (_decompose-common § Director arbitration)
   └─ Append the pick to the spec's decisions log as a Status: bound entry
 
 Draft (LLM judgment; main thread)
@@ -87,7 +87,7 @@ Draft (LLM judgment; main thread)
   ├─ Name the domain for every quantified invariant / feature area
   ├─ Surface unresolved product questions in ## Open questions; omit the section when there are none
   ├─ Draft ## Decomposition LAST: enumerate units → apply the bound seam's predicate → assign → write stubs
-  └─ Emit first draft to in-memory buffer (NOT yet written to disk)
+  └─ Emit first draft to in-memory buffer (not yet written to disk)
 
 Shape gate (deterministic, HARD-blocking; against the in-memory draft)
   ├─ Required sections present and ordered per _spec-common/spec-format.md, Decomposition's four subsections present
@@ -118,23 +118,19 @@ Ground-truth audit  (_author-common/ground-truth-protocol.md; skipped in --draft
   ├─ Apply outcomes (verified / softened / corrected / dropped / restructured)
   └─ Write sidecar audit log
 
-Self-prosecution and emission  (_author-common/self-prosecution-protocol.md; skipped in --draft mode)
-  ├─ Spawn product + architecture persona agents in parallel
-  │   (each runs the premise-interrogation sub-pass + the standard-prosecution sub-pass)
-  ├─ THEN run the Imagined-brief-author dry run (_decompose-common § The imagined-downstream-author dry run):
+Imagined-brief-author and emission  (skipped in --draft mode)
+  ├─ Run the Imagined-brief-author dry run (_decompose-common § The imagined-downstream-author dry run):
   │     - Take the first brief with no unmet dependency
   │     - Attempt its Goals as a thought experiment from its stub + features/README.md entry alone
   │     - File every unanswerable question as IMPLEMENTABILITY_GAP against that brief slug
-  ├─ Consolidate findings; apply auto-fixable
-  ├─ Run post-fix premise verification on orchestrator-rewritten prose
-  ├─ Classify residuals (STABLE_DISAGREEMENT, OPEN_QUESTION, FIX_INTRODUCED_PREMISE_INVERSION)
+  ├─ Classify residuals (OPEN_QUESTION, FIX_INTRODUCED_PREMISE_INVERSION)
   └─ Decide emission:
       ├─ APPROVED: write spec.md with NO `Status:` frontmatter + persist sidecar + render verdict
-      │            (open IMPLEMENTABILITY_GAPs travel here, keyed by brief slug — they do NOT gate APPROVED)
+      │            (open IMPLEMENTABILITY_GAPs travel here, keyed by brief slug — they do not gate APPROVED)
       └─ NEEDS_USER_INPUT: write partial draft with `Status: needs-user-input` and inline `## Pending blockers` + persist sidecar + render verdict
 ```
 
-In `--draft` mode the Decomposition conformance gate, Ground-truth audit, and Self-prosecution stages are skipped; the draft is emitted directly with `verdict: "DRAFT_EMITTED"`. The Shape gate and the Lint gate still run but report instead of blocking — the Lint gate drops `--strict`, so a WARN stays a WARN. `--draft` is unhardened by choice, and a shape or lint defect in it is information, not a refusal.
+In `--draft` mode the Decomposition conformance gate, Ground-truth audit, and Imagined-brief-author stages are skipped; the draft is emitted directly with `verdict: "DRAFT_EMITTED"`. The Shape gate and the Lint gate still run but report instead of blocking — the Lint gate drops `--strict`, so a WARN stays a WARN. `--draft` is unhardened by choice, and a shape or lint defect in it is information, not a refusal.
 
 ---
 
@@ -157,7 +153,6 @@ Read the sidecar if it exists. Schema:
   "artifact_path": "specs/<slug>/spec.md",
   "authoring_mode": "ship | draft",
   "ground_truth_at": "<ISO 8601 UTC>",
-  "self_prosecution_at": "<ISO 8601 UTC>",
   "invocation_number": <int>,
   "last_spec_sha256": "<hex>",
   "claims_total": <int>,
@@ -169,8 +164,6 @@ Read the sidecar if it exists. Schema:
   "claims_skipped_carveout": <int>,
   "introduced_identifiers": [],
   "ground_truth_log": [...],
-  "self_prosecution_findings": [...],
-  "exclusion_challenges": [...],
   "authoring_residual": [...],
   "shape_gate": "passed | findings_filed",
   "decomposition_gate": {
@@ -229,9 +222,9 @@ Read the sidecar if it exists. Schema:
 }
 ```
 
-`DRAFT_EMITTED` is written when the user invokes with `--draft` (the conformance gate, ground-truth, and self-prosecution skipped; shape and lint reporting rather than blocking). The reviewer (`/spec-review`) treats `DRAFT_EMITTED` as "intentionally unhardened" and warns rather than re-prosecutes.
+`DRAFT_EMITTED` is written when the user invokes with `--draft` (the conformance gate, ground-truth, and the imagined-brief-author dry run skipped; shape and lint reporting rather than blocking). The reviewer (`/spec-review`) treats `DRAFT_EMITTED` as "intentionally unhardened" and warns rather than re-prosecutes.
 
-`prior_blockers` / `recently_resolved_blockers` mirror the reviewer state schema in `~/.claude/cache/review-state/`. HIGH+ self-prosecution residuals land in `prior_blockers`; LOW residuals under the polish floor stay in `authoring_residual`. Every open `IMPLEMENTABILITY_GAP` lands there too — one entry per affected brief slug, `path_or_section` carrying the slug — so `/explain-blockers` sees them on an APPROVED sidecar, which is the verdict they normally travel with. They stay in `decomposition_gate.dry_run.gaps_by_slug` as well; that block is what `/brief-author` reads to refuse a slug.
+`prior_blockers` / `recently_resolved_blockers` mirror the reviewer state schema in `~/.claude/cache/review-state/`. HIGH+ author-side residuals land in `prior_blockers`; LOW residuals under the polish floor stay in `authoring_residual`. Every open `IMPLEMENTABILITY_GAP` lands there too — one entry per affected brief slug, `path_or_section` carrying the slug — so `/explain-blockers` sees them on an APPROVED sidecar, which is the verdict they normally travel with. They stay in `decomposition_gate.dry_run.gaps_by_slug` as well; that block is what `/brief-author` reads to refuse a slug.
 
 `decomposition_gate` is the block `/spec-review` recomputes. It re-derives the coverage map from the spec on disk and files `AUTHOR_GATE_DRIFT` when its numbers disagree with `coverage`, or when the block is absent from a sidecar that should carry it — the same way the engineering-plan reviewer treats its own gates. `dry_run.gaps_by_slug` is what `/brief-author` reads to refuse an affected slug, so the keys are brief slugs and never section names.
 
@@ -262,7 +255,7 @@ The bound sources come before the decomposition inputs on purpose: the ledger, t
 
 Never `handoffs/`. It holds point-in-time working files; nothing in it is current truth and it is never a source for a stub.
 
-After reading, build an **invariants ledger** — the facts the spec MUST honor, drawn from `CLAUDE.md` + project memory + the Active bound entries + the map entry where one exists. Examples vary per project (an app: business rules, banned data patterns, "no existing users yet"; an infra product: isolation guarantees, safety preconditions, autonomy boundaries). The ledger is the prosecution target for the Self-prosecution stage's product persona.
+After reading, build an **invariants ledger** — the facts the spec must honor, drawn from `CLAUDE.md` + project memory + the Active bound entries + the map entry where one exists. Examples vary per project (an app: business rules, banned data patterns, "no existing users yet"; an infra product: isolation guarantees, safety preconditions, autonomy boundaries). Ground-truth audit checks the draft against the ledger, and `/spec-review`'s product persona prosecutes against it.
 
 **What the spec anchors against depends on the vision gate.** Without `vision.md` the spec is the root: its grounding is *internal* (cross-section consistency), the *invariant ledger*, *design docs*, and *external reality* (APIs, data state), and there is no upstream product document to look for. With `vision.md` the map entry is a real upstream — the spec covers what its entry owns, defines nothing a neighbor owns, and honors each split-line predicate. A spec that needs a rule vision does not carry is amending vision: escalate `VISION_AMENDMENT_NEEDED`; this skill never edits `vision.md`.
 
@@ -278,7 +271,7 @@ For each unbound seam:
 
 1. **Two or three named directions.** Named for what they do (`pair-table-first`), never lettered or numbered — a named direction is referable in the log months later.
 2. **Each states its split-line predicate**, plus one clause on what the direction commits to, a rough brief count, and where the seam lands. A direction whose predicate cannot be written is not a direction; drop it rather than pad the list.
-3. **One `AskUserQuestion`**, with the pick stated and one sentence leading with what the call makes expensive to reverse. Cluster seams that share one answer into a single call. Never pad to three with strawmen — a single named direction with its reason is a valid shape.
+3. **One plain-text question** at the end of the response, never the `AskUserQuestion` popup (it covers the directions the director has to read), with the pick stated and one sentence leading with what the call makes expensive to reverse. Cluster seams that share one answer into a single call. Never pad to three with strawmen — a single named direction with its reason is a valid shape.
 4. **The pick appends to the spec's decisions log** as a `Status: bound` entry under `## Active (bound)`, in that log's entry format. The spec states only the outcome; rejected directions and arbitration reasoning live in the log, which carries the historical-commentary carve-out the spec does not.
 
 A direction that contradicts an Active bound entry is never offered. Surface the contradiction as a question instead, and supersede the old entry the log's two-step way only if the director re-cuts.
@@ -398,22 +391,17 @@ Apply `_author-common/ground-truth-protocol.md`. At the spec layer the dominant 
 - **V5 (External-API)** — claims about what a third-party service *can do at the API level*. Verify against the project's wrapper code (canonical), provider docs (secondary).
 - **V3 (Constraint/data)** — cohort counts and data-state claims ("~N books", "M existing X"). Verify against the most recent migration / seed / supported query.
 
-V1 (path:line) and V2 (identifier) claims are RARE at the spec layer. If the draft has them, the spec has drifted into engineering-plan territory — file as a self-prosecution finding (drift class), not a verified anchor.
+V1 (path:line) and V2 (identifier) claims are RARE at the spec layer. If the draft has them, the spec has drifted into engineering-plan territory — rewrite them out of the spec or surface an `OPEN_QUESTION` (drift class), not a verified anchor.
 
-After verification, emit the sidecar audit log even if the draft is rejected at Self-prosecution; the user benefits from seeing what was verified vs dropped.
+After verification, emit the sidecar audit log even if the draft is rejected later; the user benefits from seeing what was verified vs dropped.
 
 ---
 
-## Self-prosecution and emission
+## Imagined-brief-author and emission
 
-Spawn two persona agents in parallel using the template in `_author-common/self-prosecution-protocol.md`:
+Persona prosecution (product, architecture) runs in `/spec-review`'s fresh-context tribunal, not here.
 
-- **product** — prosecutes invariant/feature-area coherence, scope, internal contradictions, and conflicts with the bound-invariant ledger (CLAUDE.md / project memory).
-- **architecture** — prosecutes internal consistency of the committed system, domain-model soundness, and whether the invariants + feature areas form a buildable, non-self-contradictory whole.
-
-Active critical pairs: universal pairs from `_review-common/critical-pairs.md` only (`P-CLASS-SCOPE`, `P-FULL-FILE`). The spec-specific `P-SPEC-*` pairs are a review-stage filter, defined in `/spec-review`.
-
-### Imagined-brief-author dry run (after the personas return)
+### Imagined-brief-author dry run
 
 The spec layer's Imagined-Implementer, run per `_decompose-common/decomposition-principles.md` § The imagined-downstream-author dry run with the downstream author `/brief-author` and the unit *brief*. It is what separates a decomposition that is merely shape-correct from one a brief author can start from.
 
@@ -425,7 +413,7 @@ The spec layer's Imagined-Implementer, run per `_decompose-common/decomposition-
 
 The gaps are per-brief, so they do **not** gate the verdict. They travel in the sidecar under `decomposition_gate.dry_run.gaps_by_slug` and in the verdict's `### Implementability gaps` block; `/brief-author` refuses for a slug carrying an open gap, the same way it refuses against a `Status: needs-user-input` upstream, and every other slug stays authorable.
 
-After consolidation, run post-fix premise verification on any orchestrator-rewritten prose. Classify residuals.
+Classify residuals.
 
 ### Verdict template
 
@@ -462,13 +450,6 @@ After consolidation, run post-fix premise verification on any orchestrator-rewri
 **Claims total:** <N>
 **Verified:** <V>  **Softened:** <S>  **Corrected:** <C>  **Dropped:** <D>  **Restructured:** <R>  **Skipped (carve-out):** <K>
 
-## Self-prosecution
-**Personas:** product, architecture
-**Premise interrogation:** <product=passed/failed>, <architecture=passed/failed>
-**Standard findings:** <N total>; <by tier+severity>
-**Post-fix premise verification:** <P claims rewritten; Q falsified> → <FIX_INTRODUCED_PREMISE_INVERSION count>
-**Carry-forward consultation:** <skipped because cold mode | M recently-resolved blockers cross-checked, R re-prosecutions auto-retracted>
-
 ## Imagined-brief-author dry run
 **Brief attempted:** `<slug>`
 **Verdict:** implementable | gaps_filed
@@ -478,7 +459,6 @@ After consolidation, run post-fix premise verification on any orchestrator-rewri
 **APPROVED** | **NEEDS_USER_INPUT** | **DRAFT_EMITTED**
 
 ### Blockers (if NEEDS_USER_INPUT)
-- [STABLE_DISAGREEMENT] <span> — <one-line>
 - [OPEN_QUESTION] <span> — <one-line>
 - [FIX_INTRODUCED_PREMISE_INVERSION] <span> — <one-line>
 - [SPEC_SHAPE_FAILED] <defect> — <one-line>
@@ -495,7 +475,7 @@ After consolidation, run post-fix premise verification on any orchestrator-rewri
 - [HOIST_INCOMPLETE] <parked item> — <one-line; substance missing from the authored spec>
 - [REPO_STATE_DRIFT] <what moved> — <one-line>
 
-### Implementability gaps (do NOT gate APPROVED)
+### Implementability gaps (do not gate APPROVED)
 - `<brief-slug>`: <question>; <where it must be answered>; <severity_test>
 
 ### Authoring residuals (LOW, under polish floor)
@@ -508,10 +488,9 @@ After consolidation, run post-fix premise verification on any orchestrator-rewri
   - Authoring mode is `ship` (not `--draft`).
   - Shape gate PASS, Decomposition conformance gate clean, Lint PASS.
   - Ground-truth complete (no V1-V5 class left unverified outside carve-out).
-  - All HIGH+CRITICAL self-prosecution findings resolved.
   - Tier-1 weight = 0.
   - Tier-2 weight ≤ 4 (polish floor).
-  - No `STABLE_DISAGREEMENT`, `OPEN_QUESTION`, `FIX_INTRODUCED_PREMISE_INVERSION`, `SPEC_SHAPE_FAILED`, `STRUCTURAL_LINT_FAILED`, `DECOMPOSITION_COVERAGE_GAP`, `DECOMPOSITION_STATUS_LEAK`, `SEAM_PREDICATE_MISSING`, `DECOMPOSITION_SURFACE_EXCESS`, `SPEC_NONGOAL_TRESPASS`, `SPEC_AMENDMENT_NEEDED`, `SURFACE_PARITY_GAP`, `MAP_CONFORMANCE_GAP`, `VISION_AMENDMENT_NEEDED`, `HOIST_INCOMPLETE`, `REPO_STATE_DRIFT`.
+  - No `OPEN_QUESTION`, `FIX_INTRODUCED_PREMISE_INVERSION`, `SPEC_SHAPE_FAILED`, `STRUCTURAL_LINT_FAILED`, `DECOMPOSITION_COVERAGE_GAP`, `DECOMPOSITION_STATUS_LEAK`, `SEAM_PREDICATE_MISSING`, `DECOMPOSITION_SURFACE_EXCESS`, `SPEC_NONGOAL_TRESPASS`, `SPEC_AMENDMENT_NEEDED`, `SURFACE_PARITY_GAP`, `MAP_CONFORMANCE_GAP`, `VISION_AMENDMENT_NEEDED`, `HOIST_INCOMPLETE`, `REPO_STATE_DRIFT`.
 - **NEEDS_USER_INPUT** when authoring mode is `ship` AND any APPROVED condition fails.
 - **DRAFT_EMITTED** when authoring mode is `--draft`.
 
@@ -520,7 +499,7 @@ After consolidation, run post-fix premise verification on any orchestrator-rewri
 Disk-write semantics:
 - **APPROVED** → write `spec.md` with NO `Status:` frontmatter; persist sidecar; print verdict. If the on-disk file still carries `Status: needs-user-input` and a `## Pending blockers` section, this emission removes that line and the section. **Next step:** run `/spec-review` to prosecute the draft.
 - **NEEDS_USER_INPUT** → write `spec.md` with frontmatter `Status: needs-user-input` AND an inline `## Pending blockers` section listing each unresolved finding verbatim; persist sidecar with `verdict: "NEEDS_USER_INPUT"`; print verdict including the unresolved blockers. The session agent then applies your blocker resolutions directly to `spec.md` and removes the `Status:` line + `## Pending blockers` section once the blockers clear — the author is not re-invoked. Downstream skills that anchor on the spec treat a `Status: needs-user-input` spec as mid-cycle.
-- **DRAFT_EMITTED** → write the spec with NO `Status:` frontmatter; persist sidecar with `verdict: "DRAFT_EMITTED"` AND `authoring_mode: "draft"`; print verdict noting the draft is unhardened by choice (`--draft` skipped the Decomposition conformance gate, Ground-truth audit, and Self-prosecution) and listing any Shape-gate and Lint-gate defects the reporting passes found.
+- **DRAFT_EMITTED** → write the spec with NO `Status:` frontmatter; persist sidecar with `verdict: "DRAFT_EMITTED"` AND `authoring_mode: "draft"`; print verdict noting the draft is unhardened by choice (`--draft` skipped the Decomposition conformance gate, Ground-truth audit, and the Imagined-brief-author dry run) and listing any Shape-gate and Lint-gate defects the reporting passes found.
 
 ### Pending-blockers section (NEEDS_USER_INPUT mode)
 
@@ -546,7 +525,7 @@ Once the session agent has applied every resolution, it removes the entire `## P
 
 ## Hard rules
 
-- **Stage order is fixed.** Source ingest, then Seam alignment, then Draft. Shape gate, then the Decomposition conformance gate, then the Lint gate, then Ground-truth audit, then Self-prosecution and emission. `--draft` skips the Decomposition conformance gate, Ground-truth audit, and Self-prosecution, and downgrades the Shape gate and the Lint gate to reporting.
+- **Stage order is fixed.** Source ingest, then Seam alignment, then Draft. Shape gate, then the Decomposition conformance gate, then the Lint gate, then Ground-truth audit, then Imagined-brief-author and emission. `--draft` skips the Decomposition conformance gate, Ground-truth audit, and the Imagined-brief-author dry run, and downgrades the Shape gate and the Lint gate to reporting.
 - **Seam alignment never re-asks a bound seam.** Bound entries covering every seam skip the stage, and the skip is recorded. A boundary an Active bound entry fixes is moved only when the director re-cuts, which supersedes the old entry the log's two-step way — a re-derivation that moves it silently is `FIX_INTRODUCED_PREMISE_INVERSION`.
 - **`## Decomposition` is drafted last and re-derived every run.** Never carried forward byte-identical. Enumerate, then apply the predicate, then assign, then write stubs — mapping before cutting is what makes an unclaimed unit visible.
 - **The Decomposition conformance gate is mandatory in `ship` mode and hard-blocking.** Its adversaries run off-model, one invariant each, never batched.
@@ -554,19 +533,19 @@ Once the session agent has applied every resolution, it removes the entire `## P
 - **Under `vision.md` the map entry binds.** The spec covers what its entry owns and defines nothing a neighbor owns. This skill never edits `vision.md`; a needed rule vision does not carry escalates as `VISION_AMENDMENT_NEEDED`.
 - **Under `vision.md` the spec's decisions log is mandatory.** A resolved spec with no log beside it is a blocker, not a degraded run.
 - **`handoffs/` is never read.** Not as a source for a stub, not as grounding, not as context.
-- **In `ship` mode, the draft is written to disk after Self-prosecution closes regardless of verdict; the on-disk `Status:` field gates downstream consumption via the binary mid-cycle convention.** APPROVED writes with NO `Status:` field. NEEDS_USER_INPUT writes the partial draft with `Status: needs-user-input` and `## Pending blockers`. In `--draft` mode the draft IS written with NO `Status:` field; the sidecar records `authoring_mode: "draft"` and `verdict: "DRAFT_EMITTED"`.
+- **The draft is always written to disk regardless of verdict**, per § Disk-write semantics above — the on-disk `Status:` field is what gates downstream consumption.
 - **Sidecar is always written.** Even on NEEDS_USER_INPUT, the sidecar persists so downstream skills and any later clean-slate re-author have full context.
 - **Never silently override the invariant ledger.** A spec claim contradicting a bound `CLAUDE.md` / project-memory invariant is surfaced as `OPEN_QUESTION` (amend the spec, or amend the ledger out-of-band) — the spec author never auto-edits `CLAUDE.md` or memory.
 - **Banned content categories** (per `_review-common/principles.md` § Plan style rules + `_author-common/principles.md`): addendum sections, review attribution, historical comparison, persona-attribution headers, conflict-resolution metadata; "should exist" / "the docs imply" without a verbatim quote; invariants that contradict each other or the ledger; cohort/data counts without a verifiable source; implementation creep (path:line, schema columns, SQL fragments, function signatures).
 - **Carry-forward respect.** Warm mode: a spec edit that re-introduces an invariant / feature area / non-goal the user removed in a prior invocation is `FIX_INTRODUCED_PREMISE_INVERSION` against the spec itself. Surface; do not emit.
-- **Self-prosecution is mandatory for `ship` mode.** `--draft` skips it; `ship` does not.
+- **The Imagined-brief-author dry run is mandatory for `ship` mode.** `--draft` skips it; `ship` does not.
 - **Source ingest before draft.** A spec drafted without reading `CLAUDE.md` / memory / existing spec / design docs is fan fiction. Source ingest is hard-blocking.
 
 ---
 
 ## Edge cases
 
-**Sidecar absent, spec.md absent (cold start, fresh project):** Cold mode. State load returns empty. Source ingest reads CLAUDE.md / memory / design docs (whatever exists). Draft writes from scratch. Ground-truth audit and Self-prosecution run normally. This is the expected first-invocation path — a missing spec is not an error.
+**Sidecar absent, spec.md absent (cold start, fresh project):** Cold mode. State load returns empty. Source ingest reads CLAUDE.md / memory / design docs (whatever exists). Draft writes from scratch. Ground-truth audit and the Imagined-brief-author dry run run normally. This is the expected first-invocation path — a missing spec is not an error.
 
 **Sidecar absent, spec.md present (manual edit since last invocation, OR first invocation on a hand-written spec):** Read spec.md as the warm-mode source-of-truth. Treat its current content as the "before" state. No carry-forward (no sidecar history); the current spec is itself a constraint.
 
@@ -576,7 +555,7 @@ Once the session agent has applied every resolution, it removes the entire `## P
 
 **Sidecar present, spec.md present, SHA differs (manual edit):** The user's manual edit takes precedence. Reset the sidecar's `ground_truth_log` to empty; re-run from Source ingest. Carry-forward of `recently_resolved_blockers` still applies.
 
-**`--draft` mode:** Decomposition conformance gate, Ground-truth audit, and Self-prosecution skipped; the Shape gate and the Lint gate report without blocking, the latter running without `--strict`. Sidecar written with `authoring_mode: "draft"` and `verdict: "DRAFT_EMITTED"`. The spec IS written to disk with NO `Status:` frontmatter. `/spec-review` proceeds with full prosecution but surfaces a draft warning.
+**`--draft` mode:** Decomposition conformance gate, Ground-truth audit, and Imagined-brief-author dry run skipped; the Shape gate and the Lint gate report without blocking, the latter running without `--strict`. Sidecar written with `authoring_mode: "draft"` and `verdict: "DRAFT_EMITTED"`. The spec IS written to disk with NO `Status:` frontmatter. `/spec-review` proceeds with full prosecution but surfaces a draft warning.
 
 **No argument and several spec folders under `specs/`:** ambiguous. List the specs and ask which to author. Never guess, and never default to the first — authoring the wrong spec writes a decomposition against the wrong boundary.
 
@@ -588,7 +567,7 @@ Once the session agent has applied every resolution, it removes the entire `## P
 
 **A seam is unbound and the director is unavailable:** do not pick one to keep moving. Emit the partial draft with the seam question in `## Pending blockers` — a decomposition cut against a guessed boundary is worse than no decomposition, because every stub below it reads as settled.
 
-**`CLAUDE.md` absent:** Run with degraded ground-truth coverage. Print a warning. The product persona's prosecution is weaker (fewer ledger invariants), but internal-consistency and external-API verification still run.
+**`CLAUDE.md` absent:** Run with degraded ground-truth coverage. Print a warning. The ledger holds fewer invariants, but internal-consistency and external-API verification still run.
 
 **Project memory absent (no `~/.claude/projects/<project>/memory/MEMORY.md`):** Run with degraded coverage. Print a warning. The invariant ledger is built from `CLAUDE.md` alone.
 

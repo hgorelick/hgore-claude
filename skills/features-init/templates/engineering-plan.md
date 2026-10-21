@@ -9,27 +9,21 @@ HOW TO WRITE THIS DOC — read before editing.
 
 This is a contract, not a narrative. Frozen on approval. Edits only when
 the brief changes. Tracker state (which chunks are merged, in flight, blocked)
-lives in `git log`, the PR list, and the per-chunk plans. NEVER add it here.
+lives in `git log`, the PR list, and the per-chunk plans. never add it here.
 
-ARCHITECTURE LEVEL ONLY. The engineering plan describes the architecture and
-the chunk graph. It does NOT specify chunk-internal implementation. Per-chunk
+ARCHITECTURE LEVEL only. The engineering plan describes the architecture and
+the chunk graph. It does not specify chunk-internal implementation. Per-chunk
 plans (`features/<feature>/implementation/<NN>-<slug>.md`) are written just before
 each chunk starts, because earlier chunks change the codebase and invalidate
 later assumptions. Baking implementation detail into the engineering plan
 makes the plan stale by the time the implementer reads it.
 
-  Forbidden in the engineering plan, allowed in the per-chunk plan:
-  - Specific test names, action keys, e2e flow IDs (e.g. "TEST 4 covers …").
-  - Internal phase splits inside one chunk ("Phase 1 does X, Phase 2 does Y").
-  - Function-by-function file lists ("touches `personHydration.ts:hydrateCredits`").
-  - Acceptance criteria, review checklists, files-to-create/touch lists.
-  - SQL queries, regex patterns, exact log lines.
-
-  Allowed in the engineering plan:
-  - The chunk's name and one-line scope (the chunk index row).
-  - Architecture-level contracts the chunk must honor (invariants, field
-    precedence rules, rate-limit budgets, rollback paths).
-  - Explicit cross-chunk dependencies (code deps, manual gates).
+  Same forbidden/allowed split as `features/README.md` § "The architecture-level
+  rule": test names, action keys, e2e flow IDs, internal phase splits, function-
+  by-function file lists, acceptance criteria, SQL/regex/log-line detail all stay
+  out — allowed here is only the chunk's name and one-line scope, architecture-
+  level contracts (invariants, field precedence, rate-limit budgets, rollback
+  paths), and explicit cross-chunk dependencies.
 
 SECTION ORDER IS FIXED. Do not reorder, rename, or merge sections. Skip the
 optional sections only when truly inapplicable; do not invent new sections
@@ -47,33 +41,24 @@ without first amending `features/README.md`.
  10. Rollout plan                  (optional)
  11. Out of scope
 
-File-level ownership is NOT declared at the engineering-plan layer. Each
+File-level ownership is not declared at the engineering-plan layer. Each
 per-chunk plan declares its own Owns / Reads / Forbidden Factoring Contract
 at the moment it is written (just-in-time). Pinning filenames at engineering-
 plan time forces premature naming; chunk-plan authors discover them from the
 repo when they actually have context.
 
-CHUNK IDENTIFIERS — slugs, not numbers:
-  - Every chunk has a stable `slug`: kebab-case, 2–4 words, descriptive of
-    the chunk's CONCERN — what it does, not where it sits.
-    Good: `schema-migration`, `wikidata-qid-backfill`, `cascade-direction-neutral`.
-    Bad:  `phase-2-cascade`, `step-3`, `chunk-01`, `01a-cascade`, `wave-2-llm`.
-  - Slugs are immutable once the plan is approved. Renames break PR links,
-    decision-log references, chunk-plan filenames, and audit traces.
-  - Forbidden slug shapes (all are numbered identifiers in disguise):
-      `phase-N-*`, `step-N-*`, `wave-N-*`, `chunk-NN`, `NN-*`, `*-Na`/`*-Nb`.
-    If you find yourself reaching for any of these, the slug is encoding
-    position-in-graph instead of concern; rename it.
+CHUNK IDENTIFIERS — slugs, not numbers. Same slug rules as `features/README.md`
+§ Naming (kebab-case, 2–4 words, concern-named, immutable once approved; the
+`<NN>-` filename prefix on `features/<feature>/implementation/<NN>-<slug>.md`
+is an ordering affordance only and never appears in the slug or chunk index).
+  - Forbidden slug shapes (numbered identifiers in disguise): `phase-N-*`,
+    `step-N-*`, `wave-N-*`, `chunk-NN`, `NN-*`, `*-Na`/`*-Nb`. Reaching for any
+    of these means the slug is encoding position-in-graph instead of concern.
   - If a chunk grows, split it into two new concern-named slugs
-    (`cascade-rewrite` + `callsite-migration`) — never introduce a sub-letter
+    (`cascade-rewrite` + `callsite-migration`) — never a sub-letter
     (`cascade-rewrite-a/b/c`) or a phase suffix.
-  - Slugs name the per-chunk plan file, behind an auto-assigned `<NN>-`
-    creation-index prefix: `features/<feature>/implementation/<NN>-<slug>.md`.
-    The forbidden `NN-*` shape above is about the SLUG; the filename prefix is a
-    separate ordering affordance that `/plan-author` assigns and `/plan-lint`
-    strips before checking the slug — never type it into a slug or the chunk index.
 
-FORBIDDEN PATTERNS — do NOT do any of these:
+FORBIDDEN PATTERNS — do not do any of these:
   - Status / PR / Mode / Owner / Last-updated columns or fields. Frozen plans
     do not track. Your only columns in the chunk index are:
     Slug | Chunk | Code deps.
@@ -85,7 +70,7 @@ FORBIDDEN PATTERNS — do NOT do any of these:
     auto-assigned ordering affordance and never appears in the index or a slug.)
   - Implementation detail (test names, file artifacts, internal phases,
     function names beyond architecture-level contracts). See "ARCHITECTURE
-    LEVEL ONLY" above.
+    LEVEL only" above.
   - Meta-commentary about the doc itself ("this is the first place implementation
     detail enters the feature docs", "the section above…", "below we'll cover…").
     Delete it. Just write the content.
@@ -130,7 +115,7 @@ The load-bearing link between brief and plan. Tables only.
   PROOF the outcome holds. For Goals this is the dedicated acceptance chunk (see
   Chunk index) — a contract-level acceptance test, distinct from the delivering
   chunk's own TDD, so a durable regression guard proves the brief contract in one
-  place. "Manual review" is allowed ONLY for a Goal whose outcome is genuinely not
+  place. "Manual review" is allowed only for a Goal whose outcome is genuinely not
   observably automatable — and then the row carries a one-line reason. A Goal that
   COULD be asserted but is left to manual check is a GOAL_VERIFICATION_GAP.
 - "Supporting infrastructure" subsection only if some chunks don't directly deliver
@@ -235,7 +220,7 @@ If any decision is genuinely owned by a single chunk and not yet decided, list i
 
 <!--
 Optional. Include only if the feature has cross-chunk rules that any chunk
-writing to the affected tables MUST preserve. Otherwise delete this section.
+writing to the affected tables must preserve. Otherwise delete this section.
 
 Each invariant gets one ### subsection:
 - One-paragraph rule statement.
@@ -303,7 +288,7 @@ DEDICATED ACCEPTANCE CHUNK (required — the DAG sink):
   - It is what the Goals `Verified by` and the testable scope items' `How`
     cells point at. This chunk is ONE concern ("prove the brief contract") no
     matter how many Goals it covers — it is exempt from the multi-concern heuristic.
-  - It is contract-level ONLY: it does not re-test what per-chunk TDD already covers
+  - It is contract-level only: it does not re-test what per-chunk TDD already covers
     locally; it proves the brief-level outcomes end-to-end.
 -->
 
