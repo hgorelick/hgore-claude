@@ -103,7 +103,7 @@ Determine `state_side` from the source state file's parent directory:
 - `~/.claude/cache/review-state/` → `review`.
 - `~/.claude/cache/author-state/` → `author`.
 
-`state_side` matters because the same blocker class can fire from either side (e.g., `OPEN_QUESTION` in `/plan-review-v2` vs `/plan-author`), but the resolution path is slightly different — author-side blockers fold into the next author invocation; reviewer-side blockers fold into commits + the next reviewer invocation. The `state_side` tag drives the resolution-path framing in the rendered decision list.
+`state_side` matters because the same blocker class can fire from either side (e.g., `OPEN_QUESTION` in `/plan-review-v2` vs `/plan-author`), but the resolution path is slightly different — author-side blockers are applied straight to the artifact and validated by the author's paired reviewer; reviewer-side blockers fold into commits + the next reviewer invocation. The `state_side` tag drives the resolution-path framing in the rendered decision list.
 
 Echo a one-line confirmation to the user — count and source — so they know which verdict they're getting triaged. Do **not** list the blockers individually here. Listing them defeats the point: ten one-liners up front and then ten decisions down below is twice the reading. Just confirm the target.
 
@@ -286,14 +286,14 @@ There is no default — the operator's answer arrives as their next message.
 
 **When the triage produced no genuine decisions — only single-call (auto-fix) items and/or retraction candidates — skip the apply-or-handoff question entirely.** There is nothing to hand off and nothing to choose: apply the auto-fix items directly (still never touching state files), then name the source skill to re-invoke. Raising an apply-or-handoff prompt over a set of no-brainers is the same director-attention tax the single-call rule exists to remove.
 
-- If they pick **apply my picks**: make the edits for each live decision following its *My pick*, top-down, AND apply every auto-fix (single-call) item in the same pass. Only the plan / code / brief / PR change — **state files stay read-only** (`~/.claude/cache/review-state/` and `~/.claude/cache/author-state/` are owned by the source-skill machinery). Skip the retraction cluster — its "resolution" is "re-run the source skill", not an edit. When the edits land, name the source skill to re-invoke so its round-memory / carry-forward machinery validates the resolutions — the reviewer that raised them, or the matching author skill.
+- If they pick **apply my picks**: make the edits for each live decision following its *My pick*, top-down, AND apply every auto-fix (single-call) item in the same pass. Only the plan / code / brief / PR change — **state files stay read-only** (`~/.claude/cache/review-state/` and `~/.claude/cache/author-state/` are owned by the source-skill machinery). Skip the retraction cluster — its "resolution" is "re-run the source skill", not an edit. When the edits land, name the next skill to run so its round-memory machinery validates the resolutions — the reviewer that raised them, or, for an author-side source, that author's paired reviewer.
 - If they pick **`/solve-blockers`**: invoke it via the Skill tool on the same target. It reads this rendered report from scrollback and skips its own clustering.
 
-**Final line — verdict banner.** Every terminal path of this skill ends with the shared verdict-banner script's fenced stdout, emitted verbatim as the very last thing in the response (`~/.claude/skills/_review-common/blocker-classes.md` § Verdict banner, "The triage pair banners too"). `--skill` names the SOURCE skill to re-invoke; `<ROUND>` is the source verdict's round (`?` when the source carried none):
+**Final line — verdict banner.** Every terminal path of this skill ends with the shared verdict-banner script's fenced stdout, emitted verbatim as the very last thing in the response (`~/.claude/skills/_review-common/blocker-classes.md` § Verdict banner, "The triage pair banners too"). `--skill` names the SOURCE skill whose verdict was triaged; for an author source the script renders its paired reviewer as the next step. `<ROUND>` is the source verdict's round (`?` when the source carried none):
 
 - Picks applied (including the auto-fix-only path) → `RESOLVED`, count = blockers the edits cover.
 - Report rendered but nothing applied (operator declined, or picked neither option) → `DECISIONS PENDING`, count = open decisions.
-- Refusal paths (e.g. a `DRAFT_EMITTED` source) → `DECISIONS PENDING`, count 1, `--skill` naming the author skill to re-run.
+- Refusal paths (e.g. a `DRAFT_EMITTED` source) → `DECISIONS PENDING`, count 1, `--skill` naming the author skill to re-run, plus `--rerun`.
 - Nothing to triage (clean `APPROVED` / `CLOSED`) → echo the source verdict's status, round, and blocker count.
 - Hand-off to `/solve-blockers` → no banner here; that skill's terminal path banners.
 
@@ -326,6 +326,6 @@ This skill is a sibling, not a participant, of either the v2 round-memory machin
 
 Applying the picks (when the operator chooses that at the end) edits only the plan / code / brief / PR — never the state files. After the edits land, the resolution feeds back into the next invocation of the source skill, which validates it through its round-memory / carry-forward machinery:
 - Reviewer-side resolutions → re-invoke the reviewer that raised them: `/vision-review`, `/spec-review`, `/brief-review-v2`, `/engineering-plan-review-v2`, `/plan-review-v2`, or `/review-pr-v2`.
-- Author-side resolutions → re-invoke `/vision-author`, `/spec-author`, `/brief-author`, `/engineering-plan-author`, or `/plan-author` (warm mode is automatic when the artifact already exists).
+- Author-side resolutions → run the author's paired reviewer: `/vision-author` → `/vision-review`, `/spec-author` → `/spec-review`, `/brief-author` → `/brief-review-v2`, `/engineering-plan-author` → `/engineering-plan-review-v2`, `/plan-author` → `/plan-review-v2`. Each author runs once per cycle, so its resolved blockers are validated by the reviewer, never by re-running the author.
 
 When the same artifact has BOTH a review-side state file and an author-side state file with unresolved blockers, the user should generally resolve the author-side blockers first (the author skill refuses to emit; the disk-state plan is stale until they do) and then re-run the reviewer afterwards. Surface this dependency in the report header when both sides have entries for the same artifact slug.

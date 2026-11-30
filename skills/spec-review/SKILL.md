@@ -373,7 +373,7 @@ If no project design docs exist, record `design_docs_present: false` and skip. O
 - Open questions (if a `## Open questions` section exists) are in question form (regex: must contain `?`; statements → SOFT MEDIUM).
 - Cohort/data counts cite a source (regex `~?\d+(-\d+)?\s+\w+` in Overview/Invariants; every match followed within 3 lines by a citation marker; uncited → SOFT MEDIUM).
 
-### Decomposition checks (three named checks, mechanical)
+### Decomposition checks (four named checks, mechanical)
 
 Run against `## Decomposition`, per `~/.claude/skills/_decompose-common/decomposition-principles.md`. Each is named so it can be cited in a verdict and recomputed the same way twice.
 
@@ -596,7 +596,7 @@ Tier-1 weights: CRITICAL=8, HIGH=4, MEDIUM=2, LOW=1. Tier-2 floor: 4.
 - [STABLE_DISAGREEMENT] {finding} — Persona A: {fix A}; Persona B: {fix B}. Pick one.
 - [OPEN_QUESTION] {finding} — {question} (internal contradiction the orchestrator can't resolve, or a ledger/design-doc conflict).
 - [FIX_INTRODUCED_PREMISE_INVERSION] {section}: fix asserts "{claim}"; verification: {what was run}; actual: "{evidence}". Working tree dirty.
-- [DECOMPOSITION_COVERAGE_GAP] {unit} — neither claimed nor excluded / no proof owner; assign it, exclude it by a named seam, or defer it in features/README.md.
+- [DECOMPOSITION_COVERAGE_GAP] {unit} — neither claimed nor excluded / no proof owner / misclaimed ({seam} returns the neighbor's side); assign it, exclude it by a named seam, split it, or defer it in features/README.md.
 - [DECOMPOSITION_STATUS_LEAK] {span} — move to features/README.md.
 - [SEAM_PREDICATE_MISSING] {seam} — {which failure shape}; write the predicate, split the seam, or merge it away.
 - [DECOMPOSITION_SURFACE_EXCESS] {breached condition} — split the spec, or accept the size in a bound decisions entry.
@@ -648,7 +648,7 @@ If `NEEDS USER INPUT`: the next step is **targeted edits to clear the listed blo
 - [ ] Status-frontmatter check ran first.
 - [ ] Stage 0 ran `/plan-lint` first, then the shape checks; required sections verified including `## Decomposition` and its four subsections; banned, status-token, and implementation-creep patterns absent.
 - [ ] Round Memory Pass ran; the state key resolved by the vision gate; reviewer state loaded; author sidecar consulted (or marked absent); non-convergence tripwire evaluated.
-- [ ] Stage 1 ran in full: internal consistency, ledger conformance, design-doc consistency, spec style supplements, the three named decomposition checks, structural oversize, hoist check, remediation completeness, implementability recomputation.
+- [ ] Stage 1 ran in full: internal consistency, ledger conformance, design-doc consistency, spec style supplements, the four named decomposition checks, structural oversize, hoist check, remediation completeness, implementability recomputation.
 - [ ] Coverage units enumerated from the spec, not from the Coverage table.
 - [ ] Vision trace and Map conformance ran, or `vision.md` confirmed absent and both recorded as not applicable.
 - [ ] Map-conformance prosecutor ran off-model with its pin recorded.
