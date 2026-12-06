@@ -188,6 +188,20 @@ Let `SLUG` = the chunk's prefix-free slug (the same slug used for the H1 / branc
 
 Chunk plans live under `features/` on `main`, so a worktree off `origin/main` contains the plan and its full authority stack (decisions.md / engineering-plan.md / brief.md) at the same relative paths — Context-pack, `/plan-lint`, and every reference resolve inside the worktree unchanged. If the plan being executed is not yet merged to `main` (authored on a branch and not merged), the fresh worktree will lack it: reference the plan by its absolute path in the primary tree for `/plan-lint`, and surface a SOFT note that the plan should land on `main` before or with this chunk.
 
+### Final line: the worktree name
+
+Every exit of this skill ends with one line naming the worktree, as the last line of the response. COMPLETE, BLOCKED, `--no-pr`, and every refusal all end this way, with nothing after it. Derive the name from git, never from memory:
+
+```bash
+basename "$(git -C "$WT_PATH" rev-parse --show-toplevel)"
+```
+
+Run it from the anchored directory (`$WT_PATH` when provisioned or adopted, the current checkout when in place). The line takes exactly one of these forms:
+
+- `Worktree: <name>` — a worktree was provisioned, adopted under `--resume`, or the run went in place inside a linked worktree.
+- `Worktree: <SLUG> (exists, not adopted)` — the `WORKTREE_EXISTS` refusal.
+- `Worktree: none (<reason>)` — no worktree is on disk for this run. The reason is one of `no bootstrap script`, `--no-worktree`, `refused before provisioning`, `provisioning rolled back`, `torn down after base drift`.
+
 ### After merge
 
 Once the chunk's PR is merged, tear the worktree down with `/cleanup-worktree <SLUG>` (removes the worktree, its isolated dev stack, and the local branch). `/execute-plan` does not clean up — the worktree must survive for `/open-pr` + `/review-pr-v2` + merge.
@@ -388,6 +402,8 @@ Acceptance criteria observed: <count>/<total>
 
 Next step: run `/open-pr` to commit and open the PR, or inspect the working tree
 first. /execute-plan skipped the auto-open per the --no-pr flag.
+
+Worktree: <name per § Final line: the worktree name>
 ```
 
 ---
@@ -410,8 +426,6 @@ Once the PR is open, the next step is `/review-pr-v2` — the post-execution rev
   - brief.md: <Goals served: N>
   - chunk plan: <ACs: N>
 
-**Worktree:** <`.worktrees/<slug>` (off origin/main, isolated dev stack) | skipped (--no-worktree) | in-place (already in linked worktree) | n/a (no worktree bootstrap script)>
-
 **HEAD record:** <sha at start>; checkpoints (AC-sweep entry, pre-/open-pr): <unchanged | DRIFT detected → REPO_STATE_DRIFT>
 
 **Test-first:** <N tests added>; all RED before implementation
@@ -429,6 +443,8 @@ Once the PR is open, the next step is `/review-pr-v2` — the post-execution rev
 ### Status: COMPLETE / BLOCKED
 
 (if BLOCKED, the blocker class + actionable resolution path)
+
+Worktree: <name per § Final line: the worktree name>
 ```
 
 ---
@@ -438,6 +454,7 @@ Once the PR is open, the next step is `/review-pr-v2` — the post-execution rev
 - **Status check is mandatory and runs first.** `Status:` is a binary mid-cycle signal: `needs-user-input` → refuse; absent or anything else → proceed (subject to the sidecar draft check). The plan-author sidecar's `authoring_mode: "draft"` field is the unhardened-plan signal that also REFUSES. Lifecycle states (in-progress, merged, verified) are derived from branch / PR / merge state, not frontmatter.
 - **Authority-stack read is mandatory.** Read decisions.md, engineering-plan.md, brief.md, and the chunk plan in that order. Arbitrate conflicts by class, per § Authority-stack read: the brief wins on product contract, `decisions.md > engineering-plan.md > chunk plan` on cross-chunk wiring. The chunk plan is the contract; the upstream artifacts are the constraints.
 - **Worktree provisioning is mandatory when your project provides a worktree bootstrap script.** Implementation never runs in the primary checkout: the skill creates an isolated worktree off `origin/main` via `worktree.sh` and re-anchors every write/verify stage (HEAD record through `/open-pr` + `/review-pr-v2`) there. Skipped only with `--no-worktree` or when already inside a linked worktree. The base is pinned to `origin/main` and verified after creation; a mismatch is `WORKTREE_BASE_DRIFT` and stops. Without a root `worktree.sh` the stage is a no-op.
+- **The worktree name is always the last line.** Every exit, including refusals, ends with the `Worktree:` line from § Final line: the worktree name, derived from `git rev-parse --show-toplevel`. Nothing follows it.
 - **HEAD record is mandatory, with drift checkpoints; plan-readiness re-lint and baseline health are intentionally skipped** (§ HEAD record above for why). HEAD is captured once and re-checked at the entry to Acceptance-criteria sweep and immediately before the auto-open; any drift is `REPO_STATE_DRIFT` and the skill does not auto-restart.
 - **TDD is non-negotiable.** Every "Tests to add" case is written and confirmed RED before the corresponding implementation code is written. Tests are never modified to fit the implementation — if a test is wrong, the chunk plan is wrong and the user re-invokes `/plan-author`.
 - **Tests-as-spec is non-negotiable.** Per the project `CLAUDE.md` test-driven development rules (tests are the executable spec; removal criteria), tests are not removable or weakenable to make implementation pass. Removing or weakening a test surfaces as `PLAN_AMENDMENT_NEEDED` and stops; the user must justify the removal against spec.md before any test change lands.
