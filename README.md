@@ -217,6 +217,8 @@ The orchestrator assumes macOS (notifications, `lockf`), `jq`, the `gh` CLI sign
 
 **`pin-lane-cwd.sh`** — a `PreToolUse` matcher on `Bash`. A lane binds itself to its worktree once; after that, any shell command from that lane that doesn't run inside its worktree is denied. Without it, a lane that forgets its `cd` runs gates against the main checkout and commits onto the wrong branch.
 
+Both hooks are guardrails against Claude's honest mistakes (chaining a skill on its own, forgetting a `cd`). They are not a sandbox. The model can write the lane binding itself, and a command like `cd <worktree>/.. && …` passes the cwd check. Don't rely on them to contain a hostile prompt.
+
 The `SessionStart` entry in `settings.example.json` (`board.py hook`) prints the orchestrator's board, and only in the orchestrator session.
 
 ## What the statusline does
