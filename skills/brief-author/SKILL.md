@@ -41,7 +41,7 @@ State load (deterministic; ~5 seconds)
 Brief-worktree provisioning (when a bootstrap script exists; deterministic; plain `git worktree add` off origin/main — the script itself is NOT used)
   ├─ No-op (author in place) when: --no-worktree, already inside a linked worktree, or no worktree bootstrap script
   ├─ WT_NAME = BRANCH = <feature>-brief; reuse .worktrees/<feature>-brief if it exists on branch <feature>-brief; else create off origin/main
-  │   (git fetch origin main; git branch <feature>-brief origin/main; git worktree add .worktrees/<feature>-brief <feature>-brief)
+  │   (git fetch origin main; git branch --no-track <feature>-brief origin/main; git worktree add .worktrees/<feature>-brief <feature>-brief)
   ├─ Re-anchor cwd to the worktree — every repo read below (the parent spec + its decisions log, category specs, CLAUDE.md, existing brief/decisions)
   │   and the brief write resolve inside it
   └─ Cold-create fallback: an existing brief.md / decisions.md not yet on origin/main is read from the
@@ -158,7 +158,7 @@ Also read the engineering-plan reviewer's state at `~/.claude/cache/review-state
 
 Follows `~/.claude/skills/_author-common/authoring-worktree.md` — the same convention `/engineering-plan-author` and `/plan-author` apply at their layers. No extra no-op conditions beyond that file's universal three.
 
-- **Worktree identity.** Deterministic, per-feature: `WT_NAME` = `BRANCH` = `<feature>-brief`. The `-brief` suffix keeps this worktree distinct from `/plan-author`'s `<chunk-slug>-plan` worktrees and `/execute-plan`'s `<chunk-slug>` implementation worktrees, and keeps `/cleanup-worktree`'s `-plan`-specific next-step hint from firing on a brief branch.
+- **Worktree identity.** Deterministic, per-feature: `WT_NAME` = `BRANCH` = `<feature>-brief`. The `-brief` suffix keeps this worktree distinct from `/plan-author`'s `<chunk-slug>-plan` worktrees and `/execute-plan`'s `<chunk-slug>` implementation worktrees, and keeps `/merge-and-cleanup`'s `-plan`-specific next-step hint from firing on a brief branch.
 - **Refusal classes.** Step 1 collision → `BRIEF_WORKTREE_COLLISION`. Step 2 branch-exists → `BRIEF_BRANCH_EXISTS`.
 - **What re-anchors.** The parent spec and its decisions log, `context/specs/*.md`, `CLAUDE.md`, existing `brief.md` / `decisions.md`, sibling `features/*/brief.md` shape references, and the final brief write. The sidecar (`~/.claude/cache/author-state/<feature>__brief.json`), review-state reads, and project-memory reads keep their absolute paths.
 - **Cold-create fallback.** Authority stack is `brief.md` / `decisions.md`. Record `brief_worktree.upstream_from: "invocation-checkout (cold-create fallback)"`.

@@ -24,8 +24,8 @@ The hosting skill may add its own no-op conditions — see its own section for t
 
 1. **Reuse guard.** If `$WT_PATH` already exists:
    - its checked-out branch is `$BRANCH` → **adopt it**: re-anchor to `$WT_PATH`, skip creation. This is a re-author of the same artifact.
-   - any other branch → refuse (the hosting skill's collision class; the user resolves it, e.g. `/cleanup-worktree <WT_NAME>`).
-2. **Sync + pin the base (fresh create only).** `git -C "$MAIN_ROOT" fetch origin main`. Pin the branch to `origin/main` explicitly rather than forking off the shared checkout's current HEAD — the shared-tree branch-creation race: `git -C "$MAIN_ROOT" branch "$BRANCH" origin/main`. If `$BRANCH` already exists with no worktree (a leftover from an aborted run), reuse it; otherwise the branch is live elsewhere → refuse (the hosting skill's branch-exists class).
+   - any other branch → refuse (the hosting skill's collision class; the user resolves it, e.g. `/merge-and-cleanup <WT_NAME>`).
+2. **Sync + pin the base (fresh create only).** `git -C "$MAIN_ROOT" fetch origin main`. Pin the branch to `origin/main` explicitly rather than forking off the shared checkout's current HEAD — the shared-tree branch-creation race: `git -C "$MAIN_ROOT" branch --no-track "$BRANCH" origin/main`. If `$BRANCH` already exists with no worktree (a leftover from an aborted run), reuse it; otherwise the branch is live elsewhere → refuse (the hosting skill's branch-exists class).
 3. **Create the worktree.** `git -C "$MAIN_ROOT" worktree add "$WT_PATH" "$BRANCH"`. Plain and fast — no `worktree.sh`, no DB/deps.
 4. **Re-anchor.** Set the working directory to `$WT_PATH` for Source ingest and every stage below. The hosting skill names what re-anchors there (its authority-stack reads and its own artifact write); the sidecar(s) and project-memory reads keep their absolute paths, since they live outside the repo.
 

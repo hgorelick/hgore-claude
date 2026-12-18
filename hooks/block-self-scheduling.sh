@@ -19,6 +19,18 @@ skill_name=$(printf '%s' "$input" | jq -r '.tool_input.skill // ""')
 
 reason=""
 
+# A /parallel-* lane binds itself with `: lane-cwd <worktree>` (pin-lane-cwd.sh),
+# which writes ~/.claude/cache/lane-cwd/<agent_id>. Only a lane the user started
+# through a /parallel-* skill binds, and it runs apart from the session that
+# wrote the code, so its workflow skills run unattended. Without this, a lane
+# sat overnight on an "ask" nobody was there to answer.
+agent=$(printf '%s' "$input" | jq -r '.agent_id // ""')
+if [ "$tool_name" = "Skill" ] && [ -n "$agent" ] && [ -f "$HOME/.claude/cache/lane-cwd/$agent" ]; then
+  case "$skill_name" in
+    review-pr-v2|execute-plan|open-pr) exit 0 ;;
+  esac
+fi
+
 case "$tool_name" in
   ScheduleWakeup)
     reason="ScheduleWakeup is a self-scheduling tool. Do not self-invoke. Only allowed when the user has explicitly invoked /loop or /schedule in this turn."

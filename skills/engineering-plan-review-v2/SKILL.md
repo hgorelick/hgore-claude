@@ -363,7 +363,7 @@ Brief Non-goals → enforcement + classification check:
 
 Acceptance chunk check:
 - Dedicated acceptance chunk `<slug>`: present ✓ / ❌ ABSENT  [HARD: GOAL_VERIFICATION_GAP]
-- Is DAG sink (no chunk depends on it) AND Code-deps cover every delivering chunk: ✓ / ❌ [HARD: GOAL_VERIFICATION_GAP]
+- Is DAG sink (no chunk depends on it) AND its Code deps cell is `*` or lists every delivering chunk: ✓ / ❌ [HARD: GOAL_VERIFICATION_GAP]
 
 Drift detected:
 - Plan claims user-facing behavior X. Brief does not list X.  [SOFT: HIGH — scope creep or missing brief Goal]
@@ -440,17 +440,18 @@ The template at `features/_template/engineering-plan.md` is the source of truth 
 - **Legacy tolerance.** A plan with no Invariants section, no Threat model section, or invariants carrying neither field is in the legacy shape. File ONE `[SOFT LOW]` per missing convention recommending migration on the next substantive edit; do not file per-entry findings and do not treat it as a structural defect.
 
 **Chunk index column rules:**
-- Columns are EXACTLY `Slug | Chunk | Intent | Code deps`. Any of `#`, `Status`, `PR`, `Mode`, `Owner`, `Last-updated` is `[HARD]`. A missing `Intent` column is `[SOFT LOW]` (migrate on next touch), not `[HARD]` — the legacy shape, recommended for migration rather than refused.
+- Columns are EXACTLY `Slug | Chunk | Intent | Wave | Code deps`. Any of `#`, `Status`, `PR`, `Mode`, `Owner`, `Last-updated` is `[HARD]`. A missing `Wave` column is `[HARD]`: the `/parallel-*` skills cannot resolve the plan without it. A missing `Intent` column is `[SOFT LOW]` (migrate on next touch), not `[HARD]` — the legacy shape, recommended for migration rather than refused.
+- `Wave` is an integer, or an integer plus one lowercase letter for an inserted wave (`2b`). Every in-plan Code dep sits in an earlier wave. `/plan-lint`'s `wave-label-shape` and `wave-order` FAILs carry these as `[HARD]`.
 - `Intent` is one of `Foundation`, `Behavior`, `Hardening`, `Migration`. Any other value is `[HARD]`.
 - A `Foundation` chunk that no other chunk depends on is `[HARD]` — it changes no behavior and has no consumer, so it ships dead scaffolding. **Tracked layout:** "no consumer" means no consumer **in this plan** — a Foundation chunk consumed only by a sibling track is not orphaned (`~/.claude/skills/_review-common/principles.md` § Sibling-plan co-delivery).
 - A `Migration` chunk that does not depend on the chunk making the runtime forward-compatible is `[SOFT MEDIUM: expand-then-contract inverted]`.
 - Slugs are kebab-case, 2–4 words. Numbered identifiers (`phase-N-*`, `step-N-*`, `wave-N-*`, `chunk-NN`, `01a/01b`, `Phase 2.b`) are `[HARD]` per occurrence.
 - Chunk names are 6–10 words, plain English. No `(WIP)` / `(stretch)` / `(if time)`.
-- `Code deps` cell is comma-separated chunk slugs or `—`. Manual-gate dependencies in this cell → `[HARD]`.
+- `Code deps` cell is comma-separated backticked refs or `—`: `slug`, `<track>/slug`, `<feature>/slug`, `<feature>/<track>/slug`, `*`, or `<plan>/*`, each optionally with a parenthetical note. Any other text, manual-gate and operational prerequisites included, is `[HARD]` (`/plan-lint` `deps-cell-prose`). A ref to another plan that does not resolve is `[HARD]` (`dep-ref-unresolved`).
 
 **Dependency graph:**
 - Explicit DAG present (text or diagram), even for linear deps.
-- Every chunk's `Code deps` matches the graph.
+- The drawing matches the `Wave` and `Code deps` columns. Each `Wave <label>` heading uses a label the column carries, and every chunk drawn under it carries that label. The columns are the authority: a mismatch is fixed in the drawing unless the column is the wrong one.
 - Operator-executed runs (`--apply`, prod runs) appear in Manual gates or rollout plan.
 
 **Rollout plan (when present):**

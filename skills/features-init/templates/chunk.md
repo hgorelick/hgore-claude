@@ -87,16 +87,17 @@ API shapes, DB schema changes, prop signatures, anything other code depends on.
 
 ## Tests to add
 
-Specific cases, not "test the thing."
+Proof obligations, not test cases. Each row: what must be proven, the observable that fails
+on a wrong implementation, and the range or boundary covered. The implementer writes the cases.
 
 **Unit:**
-- <case>
+- <behavior> — fails if <observable>; covers <range or boundary>
 
 **Integration:**
-- <case>
+- <behavior> — fails if <observable>; covers <range or boundary>
 
 **E2E:**
-- <flow>
+- <flow that must work> — fails if <observable>
 
 ## Acceptance criteria
 

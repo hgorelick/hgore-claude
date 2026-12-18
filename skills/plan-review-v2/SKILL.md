@@ -265,7 +265,7 @@ Stage 0 covered the deterministic floor. Stage 1c covers plan-style hygiene the 
 **Chunk discipline:**
 - Every chunk has ≤ 5 files.
 - Every chunk has a single concern (description fits one sentence without "and").
-- Every chunk has a TDD section with **enumerated test cases** — behavior under test + assertion shape. Test file paths are not in the plan.
+- Every chunk has a TDD section of **proof obligations**: each behavior the chunk changes, the observable that fails on a wrong implementation, and the range or boundary it covers. Not a list of test cases. Test file paths are not in the plan.
 - File lists are definitive — no "or" / "depending on approach" ambiguity.
 
 **Required sections present:**
@@ -413,7 +413,7 @@ Use the template in `~/.claude/skills/_review-common/agent-prompt.md`. Substitut
 - `{target_locator}` — the plan path
 - `{how_to_get_it}` — `Read <plan_path>`; agents Read source-of-truth files (CLAUDE.md, schema.prisma, brief.md, engineering-plan.md, persona files) on demand
 - `{pr_description_or_brief_mapping}` — N/A (chunk plans don't have a PR description; if the plan is under `features/`, mention the parent feature's brief.md path)
-- `{skill_specific_extensions}` — *Imagine implementing this plan from a cold start. What second-order issues surface during execution that the plan does not address? What scenario can you construct where executing the chunk verbatim produces an incorrect result? Is the TDD coverage actually sufficient to catch the failure modes the persona cares about, or only the golden path?* Then apply the **halved-work test** to the Goal sentence and §Owns: *if you halved the work in §Owns, would the other half still be a coherent shippable thing?* If yes, file a HIGH finding that the chunk is multi-concern, naming the two halves. Conjunctions alone are not evidence ("extract helper and migrate its callsites" is one concern). This is the chunk-concern test's only home; `/plan-author` does not run it.
+- `{skill_specific_extensions}` — *Imagine implementing this plan from a cold start. What second-order issues surface during execution that the plan does not address? What scenario can you construct where executing the chunk verbatim produces an incorrect result? Does every behavior the chunk changes have a proof obligation in §Tests to add, and would each obligation fail on a wrong implementation, error paths and boundaries included? Do not file a missing test case, fixture, helper, stub detail or cleanup step under an obligation that already covers it: the implementer writes those under TDD.* Then apply the **halved-work test** to the Goal sentence and §Owns: *if you halved the work in §Owns, would the other half still be a coherent shippable thing?* If yes, file a HIGH finding that the chunk is multi-concern, naming the two halves. Conjunctions alone are not evidence ("extract helper and migrate its callsites" is one concern). This is the chunk-concern test's only home; `/plan-author` does not run it.
 - `{skill_specific_preamble}` — none
 - `{skill_specific_resets_block}` — none
 
@@ -464,7 +464,7 @@ Runs after Stage 3b retracts findings against critical-pair policies, before Sta
 **Procedure (per the shared file), with these chunk-plan slots:**
 
 - **Seed grouping.** Group the **3b survivors** by `class`. Drop from the sweep set any category whose only seeds are Stage-1-mechanically-fixed duplicates or obvious singletons (`class_notion` absent / peer-set is one location — "this plan has no rollback note"). Every remaining distinct `recurring_category` (and any `propagated_identity` with a >1 peer-set) gets one sweep agent, `model: "sonnet"`.
-- **`{peer_set_definition}`** — the chunk-plan repeated units: every chunk under review (in multi-plan mode, sweep **across all plans in the invocation**, not just the seed's plan), every `§Acceptance criteria` bullet, every `§Tests to add` case, every `§Conventions` entry, every `§Read first` / Owns entry, every implementation-sketch claim. Name the specific unit the seed's `peer_set` points at.
+- **`{peer_set_definition}`** — the chunk-plan repeated units: every chunk under review (in multi-plan mode, sweep **across all plans in the invocation**, not just the seed's plan), every `§Acceptance criteria` bullet, every `§Tests to add` obligation, every `§Conventions` entry, every `§Read first` / Owns entry, every implementation-sketch claim. Name the specific unit the seed's `peer_set` points at.
 - **`{artifact_access}`** — `Read <plan_path>` in full (all plans in multi-plan mode). For `propagated_identity` classes, the token grep across the plan set and any repo file the class propagates into.
 - **`{layer_notes}`** — a chunk plan is single-concern; a sibling that would belong to a *different* chunk's concern is not this class's sibling (respect `P-CHUNK-SINGLE-CONCERN`). Basis-fidelity (`SURFACE_PARITY_GAP`) and brief-conformance findings are Class A — their siblings inherit the Class A carry-forward exemption.
 - **Merge.** Dedup siblings against the Stage 2 pool by `(class, path_or_section)`; route the new siblings through **Stage 3b critical-pair retraction** (same filter the seeds get) before folding them into the Stage 3d consolidation. Record the `class_sweep` block in `per_round_metrics`.
@@ -489,6 +489,7 @@ This layer runs no section-diff gate, so it emits no PR-style round-memory tags 
 
 - Contradicts an active critical-pair policy → retract. Note in verdict.
 - Duplicates a Stage 1 hard finding already mechanically fixed → retract.
+- Asks for a test case, fixture, helper, stub detail or cleanup step under a §Tests to add obligation that already covers the behavior → retract, rule `proof-obligation bar`. Keep it when the behavior has no obligation, or when the obligation as written would pass on a wrong implementation: then the fix states or tightens the obligation, never adds cases under it.
 - Otherwise → keep.
 
 Class A findings are exempt from decisions-log carry-forward retraction, not from these two filters.

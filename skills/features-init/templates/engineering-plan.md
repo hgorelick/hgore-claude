@@ -9,7 +9,7 @@ HOW TO WRITE THIS DOC — read before editing.
 
 This is a contract, not a narrative. Frozen on approval. Edits only when
 the brief changes. Tracker state (which chunks are merged, in flight, blocked)
-lives in `git log`, the PR list, and the per-chunk plans. never add it here.
+lives in `git log`, the PR list, and the per-chunk plans. Never add it here.
 
 ARCHITECTURE LEVEL only. The engineering plan describes the architecture and
 the chunk graph. It does not specify chunk-internal implementation. Per-chunk
@@ -32,14 +32,15 @@ without first amending `features/README.md`.
   1. Brief mapping
   2. Architecture summary
   3. Decisions closure             (cross-chunk decisions resolved before chunks start)
-  4. Invariants                    (optional)
-  5. <Other domain contracts>      (optional, e.g. Field Precedence, Cost & Capacity)
-  6. Chunk index
-  7. Manual gates                  (optional)
-  8. Dependency graph
-  9. Risks / unknowns
- 10. Rollout plan                  (optional)
- 11. Out of scope
+  4. Invariants                    (required; may carry the no-invariants disclaimer)
+  5. Threat model                  (required; may carry the no-surface disclaimer)
+  6. <Other domain contracts>      (optional, e.g. Field Precedence, Cost & Capacity)
+  7. Chunk index
+  8. Manual gates                  (optional)
+  9. Dependency graph
+ 10. Risks / unknowns
+ 11. Rollout plan                  (optional)
+ 12. Out of scope
 
 File-level ownership is not declared at the engineering-plan layer. Each
 per-chunk plan declares its own Owns / Reads / Forbidden Factoring Contract
@@ -61,13 +62,14 @@ is an ordering affordance only and never appears in the slug or chunk index).
 FORBIDDEN PATTERNS — do not do any of these:
   - Status / PR / Mode / Owner / Last-updated columns or fields. Frozen plans
     do not track. Your only columns in the chunk index are:
-    Slug | Chunk | Code deps.
+    Slug | Chunk | Intent | Wave | Code deps.
     (One exception: the /ep-close closure marker — a `Status: closed` frontmatter
     comment plus one header line, written only by that skill when implementation
     completes. See ~/.claude/skills/_plan-common/layout.md § Closed engineering plans.)
   - Numbered chunk identifiers (`01`, `27a`, `Phase 2.b`) in the chunk index. Use
-    slugs. (The on-disk plan filename's `NN-` prefix is not an identifier — it is an
-    auto-assigned ordering affordance and never appears in the index or a slug.)
+    slugs. Neither a Wave cell value such as `2b` nor the on-disk plan filename's
+    `NN-` prefix is a chunk identifier. The first is a wave label, and the second is an
+    auto-assigned ordering affordance that never appears in the index or a slug.
   - Implementation detail (test names, file artifacts, internal phases,
     function names beyond architecture-level contracts). See "ARCHITECTURE
     LEVEL only" above.
@@ -219,23 +221,71 @@ If any decision is genuinely owned by a single chunk and not yet decided, list i
 ## Invariants
 
 <!--
-Optional. Include only if the feature has cross-chunk rules that any chunk
-writing to the affected tables must preserve. Otherwise delete this section.
+REQUIRED SECTION. Cross-chunk rules that any chunk touching the affected tables,
+resolvers, or screens MUST preserve. Violating one is a correctness bug, not a
+tradeoff.
 
-Each invariant gets one ### subsection:
-- One-paragraph rule statement.
-- "Enforced by:" bullet list naming the chunks and what they do to enforce.
-- Hard SQL gates / test assertions go inline in fenced blocks where they're
-  load-bearing for the contract.
+The section is required; CONTENT is not. A feature with genuinely no cross-chunk
+rule (a CI-gating change, a dashboard) writes the disclaimer instead:
+
+    No cross-chunk invariants — <reason>.
+
+Do not manufacture filler invariants to fill the section. A fake invariant with a
+fake Falsifier passes the lint and teaches the next reader the section is noise.
+The reviewer prosecutes an unjustified disclaimer — that is the check, not volume.
+
+Each invariant gets one ### subsection with four parts:
+- One-paragraph rule statement, declarative, no hedging.
+- **Form:** the mechanism that enforces it — test | assert | gate | doc.
+  `doc` on an invariant in a high-risk class (auth, score math, data integrity) is
+  an unenforced invariant; expect the lint to say so.
+- **Falsifier:** the SINGLE check that would disprove it. A query, a named test, a
+  gate. If you can't write one, the invariant is prose, not a rule.
+- **Enforced by:** bullet list naming the chunks and what they do to enforce.
+Hard SQL gates / test assertions go inline in fenced blocks where they're
+load-bearing for the contract.
 -->
 
 ### <Invariant name>
 
 <One-paragraph rule statement, declarative, no hedging.>
 
+**Form:** test | assert | gate | doc
+**Falsifier:** <the one check that would disprove this — a query, a test name, a gate>
+
 Enforced by:
 - `<chunk-slug>` — <how it enforces>.
 - `<chunk-slug>` — <how it enforces>.
+
+## Threat model
+
+<!--
+REQUIRED SECTION. Populate it when the feature touches ANY of:
+  - authentication, session lifetime, or token handling
+  - relationships between users (follow, block, sharing)
+  - writes to user-owned data
+  - a boundary between public and restricted data
+  - external-data ingestion
+  - an LLM-mediated path
+
+Otherwise write the disclaimer on one line:
+
+    No threat-model surface — <reason>.
+
+An articulated decision beats a silent omission; that is the whole point of the
+section being required. Rows are specific to THIS feature — do not paraphrase a
+generic threat list.
+
+The Falsifiable-detection cell ties back to an Invariants entry wherever one
+exists. If a threat has no falsifiable detection, that is itself a residual risk
+and belongs in the Residual risks line, not hidden in an empty cell.
+-->
+
+| Asset | Trust boundary | Threat | Mitigation | Falsifiable detection |
+|---|---|---|---|---|
+| <what is protected> | <who must trust whom> | <specific to this feature> | <what stops it> | <test / query / gate; cite the Invariants entry> |
+
+**Residual risks:** <what remains uncovered after the mitigations land, or "None.">
 
 ## <Other domain contracts>
 
@@ -252,7 +302,7 @@ Do not leave a placeholder header.
 
 <!--
 List of every PR-sized unit of work, identified by slug. Columns are EXACTLY:
-  | Slug | Chunk | Code deps |
+  | Slug | Chunk | Intent | Wave | Code deps |
 No status, no PR, no owner, no mode, no last-updated, no number column.
 
 Slug rules (also enforced in the top-of-file guidance):
@@ -270,21 +320,48 @@ Chunk-name rules (the prose label that appears beside the slug):
     they're independent PRs.
   - No "(WIP)", "(stretch)", "(if time)". A chunk is in or it isn't.
 
-Code-deps cell:
-  - Comma-separated chunk slugs (`schema-migration, llm-circuit-breaker`) or
-    "—" for none.
-  - Lists code dependencies only — i.e. chunks whose code this chunk imports or
-    extends. Manual-gate dependencies (e.g. "after the audit --apply runs") live
-    in the Manual gates section, not here.
+Intent — one of exactly four values. It sets what a reviewer expects to see in
+the diff, and it forces migration ordering to be a decision rather than a habit:
+  Foundation — schema, types, scaffolding. No behavior change. A Foundation chunk
+               that nothing else depends on is dead scaffolding; the lint fails it.
+  Behavior   — the user-visible or wire-visible change.
+  Hardening  — tests, error paths, observability. No new behavior.
+  Migration  — data or schema migration plus the runtime change safety requires.
+               Lands AFTER the runtime is forward-compatible (expand-then-contract).
+
+Wave cell — the authority for the chunk's wave (the drawing may repeat it). A
+wave value is a label, not a chunk identifier:
+  - An integer (`1`, `2`), or an integer plus one lowercase letter for a wave
+    inserted later between two others (`2b` runs after `2`, before `3`).
+  - Every in-plan Code dep sits in an EARLIER wave, so a whole wave can run at
+    once. A chunk that must follow a sibling goes in the next wave, never the same
+    one. `/plan-lint` fails a dep in the same or a later wave (`wave-order`).
+  - The `/parallel-*` skills read waves from this column alone.
+
+Code-deps cell — machine-read, so refs only:
+  - Comma-separated backticked refs, or "—" for none:
+      `schema-migration`           a chunk in this plan
+      `<track>/<slug>`             a chunk in a sibling track's plan
+      `<feature>/<slug>`           a chunk in another feature's plan
+      `<feature>/<track>/<slug>`   a chunk in another feature's tracked plan
+      `*`                          every other chunk in this plan (the acceptance sink)
+      `<plan>/*`                   every chunk in that plan
+  - A ref may carry a parenthetical note: `schema-migration (imports its row type)`.
+    Any other text fails `/plan-lint` (`deps-cell-prose`).
+  - Lists code dependencies only — chunks whose code this chunk imports or
+    extends, or whose merge it must follow. Manual-gate and operational
+    prerequisites (an operator `--apply`, a provisioned account) live in the
+    Manual gates section, not here.
 
 DEDICATED ACCEPTANCE CHUNK (required — the DAG sink):
   - Every engineering plan ends with ONE chunk whose concern is the contract-level
     acceptance suite: executable tests proving each brief Goal is honored on the
     ASSEMBLED feature and each testable scope exclusion stays excluded. Slug names the
     concern (`brief-acceptance-suite`, `goal-conformance-tests`) — never positional.
-  - It is a DAG sink: its Code-deps list every chunk that delivers a Goal or a
-    testable scope exclusion (so the suite runs against the whole feature), and
-    NO chunk depends on it.
+  - It is a DAG sink: its Code deps cell is `*`, so the suite runs against the whole
+    feature and stays current as chunks are added. When a bound cut line keeps some
+    chunks out of the suite, the cell lists every delivering chunk instead, and the
+    Dependency graph names the exclusions. NO chunk depends on it.
   - It is what the Goals `Verified by` and the testable scope items' `How`
     cells point at. This chunk is ONE concern ("prove the brief contract") no
     matter how many Goals it covers — it is exempt from the multi-concern heuristic.
@@ -292,13 +369,13 @@ DEDICATED ACCEPTANCE CHUNK (required — the DAG sink):
     locally; it proves the brief-level outcomes end-to-end.
 -->
 
-| Slug | Chunk | Code deps |
-|------|-------|-----------|
-| `<slug-a>` | <chunk name> | — |
-| `<slug-b>` | <chunk name> | `<slug-a>` |
-| `<slug-c>` | <chunk name> | `<slug-a>` |
-| `<slug-d>` | <chunk name> | `<slug-b>`, `<slug-c>` |
-| `<acceptance-suite-slug>` | Acceptance suite: prove brief Goals honored, testable scope exclusions excluded | `<slug-a>`, `<slug-b>`, `<slug-c>`, `<slug-d>` |
+| Slug | Chunk | Intent | Wave | Code deps |
+|------|-------|--------|------|-----------|
+| `<slug-a>` | <chunk name> | Foundation | 1 | — |
+| `<slug-b>` | <chunk name> | Behavior | 2 | `<slug-a>` |
+| `<slug-c>` | <chunk name> | Behavior | 2 | `<slug-a>` (imports its types) |
+| `<slug-d>` | <chunk name> | Hardening | 3 | `<slug-b>`, `<slug-c>` |
+| `<acceptance-suite-slug>` | Acceptance suite: prove brief Goals honored, testable scope exclusions excluded | Hardening | 4 | `*` |
 
 ## Manual gates
 
@@ -323,21 +400,26 @@ Each `--apply` requires:
 ## Dependency graph
 
 <!--
-ASCII DAG. Always include, even when linear — make the parallelism (or lack
-of it) explicit. Two valid forms below; pick one.
+A drawing for people, always included, even when linear. It shows the edges and
+the parallelism at a glance. The Wave and Code deps columns are the authority, and
+nothing machine-reads this drawing.
 
-If wave-numbered, also include the cross-wave gating rule.
+It may group chunks under `Wave <label>` headings. Each heading must be a label
+the Wave column uses (`/plan-lint` warns on one it does not), and the chunks drawn
+under it must carry that label. Or draw a plain arrow chain with no headings.
+
+Add the cross-wave gating rule.
 -->
 
 ```
 Wave 1:    schema-migration ‖ llm-tier-and-runid ‖ orphan-cleanup-hardening
 Wave 2:    cascade-rewrite (← llm-tier-and-runid, schema-migration)
-Wave 3:    brief-acceptance-suite (← all delivering chunks) — the DAG sink
+Wave 3:    brief-acceptance-suite (← every chunk) — the DAG sink
 ```
 
 **Cross-wave rule:** don't start wave N+1 until wave N's PRs are all merged (or `--apply`s complete, for manual waves). The acceptance suite is always the final wave — it runs against the assembled feature.
 
-Or linear:
+Or, with no wave headings:
 ```
 schema-migration → wikidata-qid-backfill → cascade-rewrite → callsite-migration → brief-acceptance-suite
 ```
@@ -372,8 +454,10 @@ Bulleted; only include lines that apply.
 
 <!--
 Bullets. Mirror the brief's Scope buckets other than "In scope", plus any
-technical deferrals. For technical deferrals, append a one-line reason.
-Brief scope bullets are verbatim and need no reason — the brief already explained.
+technical deferrals this plan introduces. Brief scope bullets are verbatim and
+need no reason — the brief already explained. Technical deferrals get a one-line
+reason and, when they are genuinely committed-later, a destination (issue or
+feature slug) exactly as the brief's Intentionally-deferred bucket requires.
 -->
 
 - <brief scope exclusion verbatim>

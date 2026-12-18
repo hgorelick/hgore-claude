@@ -18,7 +18,7 @@ The 95% confidence bar is the load-bearing discipline. It is what distinguishes 
 
 The skill's **research pass is read-only**: it verifies, scores, and recommends without touching the plan, the code, the PR, or any state file. After the solution list is rendered, the skill asks the operator whether to go ahead and apply the fixes; on an explicit yes, Claude applies them (state files always stay read-only). This is the same shape as `/explain-blockers`: the v2 machinery classified these blockers as "user must adjudicate", so nothing changes until the operator gives the go-ahead. The ≥95% bar raises confidence but does not eliminate the hallucination / authority-bypass risk, which is exactly why applying is gated on that explicit yes rather than done silently.
 
-The skill runs **in the main conversation thread** by default. Per-blocker research is heavier than `/explain-blockers` — typically 10–30 Read/grep calls per blocker, plus `context7` lookups when third-party library behavior matters — but is still tractable inline at typical blocker counts (1–10). For unusually heavy single-blocker research (>20 files spread across a monorepo, or extensive external-doc reading), spawn one `Explore` agent for that blocker; cross-blocker context stays in the main thread.
+The skill runs **in the main conversation thread** for a single source. When the decisions span two or more plans or PRs, research runs in **parallel mode**, one background lane per source (see § Parallel mode). Per-blocker research is heavier than `/explain-blockers` — typically 10–30 Read/grep calls per blocker, plus `context7` lookups when third-party library behavior matters — but is still tractable inline at typical blocker counts (1–10). For unusually heavy single-blocker research (>20 files spread across a monorepo, or extensive external-doc reading), spawn one `Explore` agent for that blocker; cross-blocker context stays in the main thread.
 
 ## Shared scaffolding (read on demand)
 
@@ -39,7 +39,7 @@ Both skills research read-only and recommend, then close by offering to apply (`
 
 `$ARGUMENTS` is matched against these shapes in priority order; the first that yields a parseable target wins.
 
-1. **No arguments** — check the current conversation history (scrollback in the active session) for a recently rendered `/explain-blockers` report (look for the header `# Decisions you need to make:` near a recent assistant turn). If present, treat it as the canonical decision scaffold and re-derive the underlying state file from the source identifier in the report's header (feature name, PR reference). If no /explain-blockers report is visible in history, fall back to the **latest** state-file logic from `/explain-blockers` (`~/.claude/cache/review-state/*.json` ∪ `~/.claude/cache/author-state/*.json` sorted by mtime, skipping CLOSED / clean APPROVED). The conversation-history case is the most common usage pattern — the user runs the two skills back-to-back. If both signals exist *and* point to different artifacts (e.g., a /explain-blockers report in scrollback for feature A AND a newer state file on disk for feature B), surface the candidates and ask which the user meant — do not silently pick one.
+1. **No arguments** — the normal call; the director never has to pass one. Read this conversation's scrollback, newest first. A rendered `/explain-blockers` report (header `# Decisions you need to make:`) wins: it is the decision scaffold, and every source it pooled is re-derived from its header and from the verdict or roll-up it triaged, which sits above it in scrollback. With no report, use `/explain-blockers`' no-argument rule: the latest verdict or `/parallel-*` roll-up with open blockers, every blocked source pooled. Only when scrollback carries neither, fall back to the **latest** state-file logic from `/explain-blockers`. Scrollback beats a newer state file on disk, so never stop to ask which one was meant.
 
 2. **`from-explain`** (literal) — explicit instruction to consume the most recent `/explain-blockers` report from conversation history. Errors out if no such report is visible in scrollback. Use this when conversation history has multiple state-file references and you want to be explicit about which the user means.
 
@@ -70,7 +70,7 @@ decisions: [
 ]
 ```
 
-Cross-reference the rendered "resolves" phrases back to the raw blocker entries in the source state file. The state file gives `blocker_class`, `path_or_section`, `summary`, `raised_in`, etc. — the per-class research mandate below keys off `blocker_class`, so this cross-reference is mandatory. If the state-file source is ambiguous (multiple recent files, no clear header identifier in the report), ask the user before proceeding.
+Cross-reference the rendered "resolves" phrases back to the raw blocker entries in the source state file. The state file gives `blocker_class`, `path_or_section`, `summary`, `raised_in`, etc. — the per-class research mandate below keys off `blocker_class`, so this cross-reference is mandatory. When the header alone does not pin a state file, take the paths from the verdict or roll-up the report triaged, above it in scrollback. Record each decision's source, since parallel mode splits by it.
 
 ### Decision scaffold from raw blockers
 
@@ -130,7 +130,8 @@ Locate and parse → decisions: []        (deterministic; reuses /explain-blocke
    ↓
 Pre-flight verdict-status check          (skipped when input is an /explain-blockers report)
    ↓
-Per-decision research pass               (each decision researched individually against conditions 1–4, 6)
+Per-decision research pass               (each decision researched individually against conditions 1–4, 6;
+                                          one lane per source when there are several — § Parallel mode)
    ↓
 Build sibling-dependency DAG             (condition 5 — verify acyclic, propagate confidence floor)
    ↓
@@ -186,6 +187,26 @@ Most decision sets are trivially independent (every node a singleton). The DAG s
 The skill runs inline by default. Spawn an `Explore` agent for a single decision **only** when that decision's research genuinely requires reading >20 files spread across the codebase (e.g., a refactor proposal whose blast radius is the question), or when external-doc reading is unusually large.
 
 When an `Explore` agent reports back, its summary describes what it *intended to do*, not necessarily what it found. Before counting agent-reported facts toward conditions 1–4, spot-check at least one cited file or grep result directly in the main thread. Subagent results are inputs to the confidence assessment, not authoritative confirmation.
+
+### Parallel mode
+
+When the decisions come from two or more sources (plans or PRs), the research pass runs one background `general-purpose` lane per source, all launched in one message on the session model. A decision that touches several sources stays in the main thread.
+
+Each lane's prompt carries its source's state file and artifact path (the plan worktree for a plan, the branch's worktree for a PR), its decisions verbatim from the scaffold, and these instructions:
+
+- Read `~/.claude/skills/solve-blockers/SKILL.md` § The 95%-confidence bar and § Deep research per decision, and follow them for these decisions only.
+- Read only. No edits, no commits, no state-file writes.
+- Never use AskUserQuestion. A gap research cannot close returns as a concrete question with its options.
+- End with one block per decision: index, recommendation, Apply line, Verification line, user-stake sentence, bar met yes or no, and the gap question when not met.
+
+Never poll. End the turn after launching and pick up each lane as it returns. Once all are back, the main thread:
+
+- spot-checks at least one cited fact per lane, the same rule as the escape hatch above;
+- builds the sibling-dependency DAG across every lane's decisions, since condition 5 spans sources;
+- batches every lane's gap questions into the one up-front ask, then resumes the affected decisions itself;
+- renders one pooled solution list in the order `/explain-blockers` laid out.
+
+Applying stays in the main thread, after the operator's yes. Each source's edits land in its own worktree.
 
 ### When research cannot reach ≥95%
 
@@ -316,7 +337,7 @@ Do **not** offer to save the report — it's already in scrollback, and the oper
 - If **yes**: work each decision in dependency order (top first), making the edits its **Apply** line describes. Only the plan / code / brief / PR change — **state files stay read-only** (`~/.claude/cache/review-state/` and `~/.claude/cache/author-state/` are owned by the source-skill machinery). Skip retraction-cluster items — their resolution is "re-run the source skill", not an edit. For a residual-uncertainty decision, apply its leaning fix only if the operator confirms that specific one; the residual flag means the ≥95% bar wasn't fully met, so don't fold it silently into a blanket "apply all". When the edits land, name the next skill to run so its round-memory machinery validates them — the reviewer that raised them, or, for an author-side source, that author's paired reviewer.
 - If **no**: stop. The recommendations stand in scrollback — the operator can ask Claude to apply any of them in a later turn, or re-run the source skill once they're applied.
 
-**Final line — verdict banner.** Every terminal path of this skill ends with the shared verdict-banner script's fenced stdout, emitted verbatim as the very last thing in the response (`~/.claude/skills/_review-common/blocker-classes.md` § Verdict banner, "The triage pair banners too"). `--skill` names the SOURCE skill whose verdict was triaged; for an author source the script renders its paired reviewer as the next step. `<ROUND>` is the source verdict's round (`?` when the source carried none):
+**Final line — verdict banner.** Every terminal path of this skill ends with the shared verdict-banner script's fenced stdout, emitted verbatim as the very last thing in the response (`~/.claude/skills/_review-common/blocker-classes.md` § Verdict banner, "The triage pair banners too"). `--skill` names the SOURCE skill whose verdict was triaged; for an author source the script renders its paired reviewer as the next step. When the source is a lane of a `/parallel-review-pr` or `/parallel-plan-review` run still going in this session, also pass `--parallel /<that-skill>`, so the Next line says the running run starts the next review rather than telling the operator to invoke one. `<ROUND>` is the source verdict's round (`?` when the source carried none):
 
 - **Yes** (fixes applied) → `RESOLVED`, count = blockers the applied decisions cover. Decisions the operator excluded (declined residuals, retraction clusters) stay out of the count.
 - **No** (recommendations stand) → `DECISIONS PENDING`, count = decisions rendered.

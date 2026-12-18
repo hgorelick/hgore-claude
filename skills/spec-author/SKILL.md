@@ -44,7 +44,7 @@ Everything keyed on layout below follows from this one resolution: the decisions
 
 Per `_spec-common/spec-format.md` § Sidecar keying, gated on `vision.md` at the repository root:
 
-- **`vision.md` present** → `~/.claude/cache/author-state/<project>__<spec-slug>__spec.json`, where `<spec-slug>` is the `specs/<slug>/` directory name of the resolved spec — e.g. `instar__typing-system__spec.json`. A project carrying per-system specs has several at once, and an unslugged key collides the moment the second lands.
+- **`vision.md` present** → `~/.claude/cache/author-state/<project>__<spec-slug>__spec.json`, where `<spec-slug>` is the `specs/<slug>/` directory name of the resolved spec — e.g. `acme__billing__spec.json`. A project carrying per-system specs has several at once, and an unslugged key collides the moment the second lands.
 - **`vision.md` absent** → `~/.claude/cache/author-state/<project>__spec.json` — e.g. `my-app__spec.json`.
 
 `<project>` is the basename of the repository root (or cwd when not a git repo). Same directory as the brief/engineering-plan/chunk author sidecars; the spec is keyed on the **project and its spec**, never on a feature. `/spec-review` consults this sidecar to skip re-prosecuting claims the author already verified, and resolves the same key by the same gate.

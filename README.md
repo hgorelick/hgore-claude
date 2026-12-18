@@ -63,7 +63,13 @@ skills/
   execute-plan/                               TDD implementation of one chunk; auto-opens its PR
   open-pr/                                    commit in logical chunks, push, open a PR
   review-pr-v2/                               adversarial tribunal on the branch's PR
-  cleanup-worktree/                           tear down a merged chunk's worktree
+  merge-and-cleanup/                          merge PRs that clear the merge bar, then tear down
+                                              their worktrees (pr_ready.py defines the bar)
+
+  # Running a whole wave at once
+  parallel-plan-author/  parallel-plan-review/   one background lane per chunk in a wave,
+  parallel-execute-plan/ parallel-review-pr/     each in its own worktree
+  resume-orchestrator/                        pick the orchestrator role back up after a /clear
   ep-viz/                                     draw an engineering plan as a clickable HTML page; flags
                                               where the plan's picture of the app differs from the code
   ep-close/                                   seal an engineering plan once every chunk has shipped
@@ -78,11 +84,16 @@ skills/
   _author-common/ _plan-common/               shared protocols the skills load
   _review-common/ _spec-common/
   _vision-common/ _decompose-common/
+  _parallel-common/                           wave resolution + the lane / orchestrator procedure
+  _orchestrator/                              board, lane runner, and localhost dashboard
 hooks/
   block-self-scheduling.sh                    ask before Claude self-invokes /open-pr, /execute-plan,
                                               /review-pr-v2, or a scheduler
+  pin-lane-cwd.sh                             keeps each parallel lane's shell inside its own worktree
+bin/
+  cleanup-worktree.sh                         worktree + branch + Docker-stack teardown, orphan sweep
 statusline.sh                                 ctx-usage | dir | branch | model
-settings.example.json                         wires up the hook + statusline
+settings.example.json                         wires up the hooks + statusline
 ```
 
 ## Conventions the pack assumes
@@ -119,9 +130,13 @@ cd ~/.claude
 mkdir -p skills
 for d in ~/src/hgore-claude/skills/*/; do ln -s "$d" "skills/$(basename "$d")"; done
 
-# Hook
+# Hooks
 mkdir -p hooks
-ln -s ~/src/hgore-claude/hooks/block-self-scheduling.sh hooks/block-self-scheduling.sh
+for f in ~/src/hgore-claude/hooks/*.sh; do ln -s "$f" "hooks/$(basename "$f")"; done
+
+# Worktree teardown script (/merge-and-cleanup calls it by name, so it must be on PATH)
+mkdir -p ~/.local/bin
+ln -s ~/src/hgore-claude/bin/cleanup-worktree.sh ~/.local/bin/cleanup-worktree.sh
 
 # Statusline
 ln -s ~/src/hgore-claude/statusline.sh statusline.sh
@@ -134,7 +149,8 @@ git clone https://github.com/hgorelick/hgore-claude.git ~/src/hgore-claude
 cp -R ~/src/hgore-claude/skills/*    ~/.claude/skills/
 cp ~/src/hgore-claude/hooks/*        ~/.claude/hooks/
 cp ~/src/hgore-claude/statusline.sh  ~/.claude/statusline.sh
-chmod +x ~/.claude/hooks/*.sh ~/.claude/statusline.sh
+cp ~/src/hgore-claude/bin/cleanup-worktree.sh ~/.local/bin/   # must be on PATH
+chmod +x ~/.claude/hooks/*.sh ~/.claude/statusline.sh ~/.local/bin/cleanup-worktree.sh
 ```
 
 ### Wire up `settings.json`
@@ -153,6 +169,8 @@ claude --version
 #   - statusline shows: ctx-usage | dir | branch | model
 #   - /<skill-name> lists brief-author, plan-review-v2, execute-plan, …
 #   - Claude self-invoking /open-pr surfaces a permission prompt (block-self-scheduling)
+#   - the Python helpers' tests pass:
+#       cd ~/.claude/skills/_orchestrator && python3 -m unittest discover -p 'test_*.py'
 ```
 
 ## How the flow runs in practice
@@ -162,14 +180,44 @@ claude --version
 3. `/engineering-plan-author <feature>` then `/engineering-plan-review-v2` until CLOSED. `/ep-viz <feature>` draws the plan as a page you can click through, so a wrong premise about the app shows up before chunk plans exist.
 4. Per chunk: `/plan-author <feature>/<chunk>` then `/plan-review-v2`. A second consecutive APPROVED auto-opens the plan's docs PR.
 5. `/execute-plan <feature>/<chunk>` — TDD implementation inside an isolated worktree; on a clean (COMPLETE) verdict it auto-opens the chunk's PR into `main`.
-6. `/review-pr-v2` on the PR (started fresh so the review is independent of the code-writing session), then merge, then `/cleanup-worktree`.
+6. `/review-pr-v2` on the PR (started fresh so the review is independent of the code-writing session) until two consecutive APPROVED verdicts, then `/merge-and-cleanup` merges it and tears down the worktree.
 7. When the plan's last chunk has merged: `/ep-close` seals the plan. A closed plan accepts no new chunks — later scope routes to an open sibling track, a new track, or a new feature.
 
-When a review returns **NEEDS USER INPUT**, `/explain-blockers` triages the blockers into plain-language decisions, or `/solve-blockers` researches each to a recommended fix.
+When a review returns **NEEDS USER INPUT**, `/explain-blockers` triages the blockers into plain-language decisions, then `/solve-blockers` can research each to a recommended fix.
 
-## What the hook does
+## Running waves in parallel: the orchestrator
 
-**`block-self-scheduling.sh`** — a `PreToolUse` matcher on `Bash`/`Skill`/scheduler tools that returns `ask` when Claude tries to **self-invoke** a hard-to-reverse workflow skill (`/open-pr`, `/execute-plan`, `/review-pr-v2`) or a scheduler. A slash command you type yourself doesn't route through the `Skill` tool, so it only fires on Claude's own programmatic chaining — the thing you want a human in the loop for.
+An engineering plan groups its chunks into waves: chunks in the same wave don't depend on each other. The `/parallel-*` skills run one step of the flow on a whole wave at once, one background lane per chunk, each lane in its own worktree:
+
+```
+/parallel-plan-author <feature> <wave>     draft every chunk plan in the wave
+/parallel-plan-review <feature> <wave>     review each until two consecutive APPROVED (auto-opens the plan PRs)
+/merge-and-cleanup    <feature> <wave>     merge the plan PRs that clear the bar
+/parallel-execute-plan <feature> <wave>    implement every ready chunk; each lane opens its PR
+/parallel-review-pr   <feature> <wave>     review each PR until two consecutive APPROVED
+/merge-and-cleanup    <feature> <wave>     merge, tear down, and on to the next wave
+```
+
+Each lane is a fresh context, so a review lane never saw the code being written. Chunks whose dependencies haven't merged are held, not run. `fixes/` plus GitHub issue numbers works in place of `<feature> <wave>` for one-off fix plans.
+
+**The orchestrator** is one session you name to chain those steps without asking each time: author → review → merge → execute → review → merge → next wave. It only brings you decisions: open blockers (always triaged with `/explain-blockers` first), a review that hit its round limit, a conflict it can't resolve. The full procedure is `skills/_parallel-common/wave.md` § Orchestrator session. The pieces:
+
+- **Lanes are separate `claude -p` processes** (`_orchestrator/lane.py`), not subagents. You can `/clear` the orchestrator session while lanes keep working.
+- **The board** (`_orchestrator/board.py`) is the orchestrator's memory on disk: your standing rules, open decisions, work in flight, next steps. A `SessionStart` hook reloads it after a clear or compaction. `/resume-orchestrator` picks the role back up in a cleared or new session.
+- **The dashboard** (`python3 ~/.claude/skills/_orchestrator/dashboard.py`, run from your repo) serves `http://localhost:4747`: the board, live sessions, open PRs with CI and review rounds, and buttons to answer a decision that has options. It sends a Mac notification when something new needs you. Set `ORCH_MILESTONE` to the GitHub milestone it should track. If the repo has a `docs/v1-launch-dag.html` launch plan (a page holding `nodes` and `edges` arrays), it also draws what can start next.
+- **Merging** uses `merge-and-cleanup/pr_ready.py`'s bar: a code PR needs green CI and its last two review verdicts APPROVED at its current code. The orchestrator also checks that every review note has a durable home before it merges.
+
+To start: in a fresh session in your repo, tell Claude it is the orchestrator and point it at a feature and wave, or run `/resume-orchestrator`.
+
+The orchestrator assumes macOS (notifications, `lockf`), `jq`, the `gh` CLI signed in, and Claude Code's `claude` on PATH.
+
+## What the hooks do
+
+**`block-self-scheduling.sh`** — a `PreToolUse` matcher on `Skill` and the scheduler tools that returns `ask` when Claude tries to **self-invoke** a hard-to-reverse workflow skill (`/open-pr`, `/execute-plan`, `/review-pr-v2`) or a scheduler. A slash command you type yourself doesn't route through the `Skill` tool, so it only fires on Claude's own programmatic chaining — the thing you want a human in the loop for. A `/parallel-*` lane you started is exempt, so lanes can run unattended.
+
+**`pin-lane-cwd.sh`** — a `PreToolUse` matcher on `Bash`. A lane binds itself to its worktree once; after that, any shell command from that lane that doesn't run inside its worktree is denied. Without it, a lane that forgets its `cd` runs gates against the main checkout and commits onto the wrong branch.
+
+The `SessionStart` entry in `settings.example.json` (`board.py hook`) prints the orchestrator's board, and only in the orchestrator session.
 
 ## What the statusline does
 

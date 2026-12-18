@@ -28,7 +28,7 @@ Put "Plan vs app today" before Build order so the director meets the findings be
 
 | Section | Plan and brief sources | Code sources |
 |---|---|---|
-| Hero | the plan's title, issue and PR numbers from the header, counts: brief Goals, chunks in the Chunk index, waves in the Dependency graph, migrations and flags from the Rollout plan, `disagree` rows from the ledger | — |
+| Hero | the plan's title, issue and PR numbers from the header, counts: brief Goals, chunks in the Chunk index, waves in its Wave column, migrations and flags from the Rollout plan, `disagree` rows from the ledger | — |
 | What users see | brief § User-facing changes and § Goals for the sequence; plan § Architecture summary for what each step opens; decisions for the chosen direction | the navigation layout for the real tab names and order; each named screen for its real title and controls; the handler behind each depicted tap |
 | How it works | plan § Architecture summary for every box and arrow; § Chunk index for which boxes are new and which change | the files the plan names, to confirm each "existing, changed" box exists and does what the plan says it does today |
 | Lifecycle | the plan's lifecycle or state table, verbatim states and transitions; § Decisions closure for who sets each state | the code that reads or writes the state today, if any |
@@ -36,7 +36,7 @@ Put "Plan vs app today" before Build order so the director meets the findings be
 | Flow diagrams | plan § Architecture summary and § Invariants for the steps and the branch | the function the plan extends, for the existing steps |
 | Two paths | plan § Architecture summary, § Invariants, and the events in § Decisions closure | — |
 | Plan vs app today | the ledger's `disagree` rows | the files those rows cite |
-| Build order | plan § Chunk index (slug, one-line intent, intent kind, code deps) and § Dependency graph (waves, any external dependency); § Brief mapping for each chunk's Goals | — |
+| Build order | plan § Chunk index (slug, one-line intent, intent kind, wave, code deps, and any `<plan>/slug` ref as an external dependency); § Brief mapping for each chunk's Goals | — |
 | Goal coverage | plan § Brief mapping → Goals table (Goal → chunks → verified by); the brief's Goal titles for the short labels | — |
 | Rules the tests enforce | plan § Invariants: one card per invariant with its one-line statement, its falsifier as "Fails if", and its enforcing chunk | — |
 | Shipping it | plan § Rollout plan and § Manual gates, in apply order; flag the migration step | — |
@@ -85,10 +85,10 @@ const GOALS = [ { id, short, text } ];
 
 const CHUNKS = [ { slug, name, layer, deps, goals, what, wave?, row?, external?, verifies?, note? } ];
 // One per Chunk index row, in index order, plus one per external dependency the Dependency graph names.
-// deps: the slugs in the Code deps column, verbatim.
+// deps: the in-plan slugs in the Code deps column, with `*` expanded to every other chunk. A `<plan>/slug` ref becomes an external entry.
 // goals: GOAL ids from the Brief mapping Goals table; [] when the chunk is infrastructure or hardening.
 // what: two or three plain sentences from the Chunk index intent, written for the director.
-// wave: set only when the plan's Dependency graph places the chunk in a wave other than its longest-path depth.
+// wave: the chunk's Wave cell from the Chunk index, verbatim (`1`, `2b`).
 // external: the other feature's name, for a dependency planned elsewhere. Drawn dashed, not counted.
 // verifies: true for the acceptance chunk; the matrix draws rings on every Goal for it.
 // note: one line shown under the description, for a chunk with a migration or a manual gate.
@@ -97,7 +97,7 @@ const CONFLICTS = [ { where, plan, app, source, chunks } ];
 // One per `disagree` ledger row. `source` is the file; `chunks` the slugs the difference lands in.
 ```
 
-Waves are computed as longest-path depth over `deps` and rows as list order within a wave. The graph draws a transitive reduction of the dependency edges, so an edge already implied by a longer path is not drawn; the detail panel still lists every dependency.
+Waves come from each chunk's `wave`, ordered by number then letter, and rows are list order within a wave. The graph draws a transitive reduction of the dependency edges, so an edge already implied by a longer path is not drawn; the detail panel still lists every dependency.
 
 ## Drawing the hand-made diagrams
 

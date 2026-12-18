@@ -134,6 +134,7 @@ Location, core schema, load rules, and persist rules: `~/.claude/skills/_review-
 - `pr_number`, `branch` — the PR under review.
 - `last_head_sha` — HEAD at the last invocation; feeds force-push detection.
 - `last_diff_files` — `[{"path": "<path>", "blob_sha": "<git blob sha>"}]`; feeds the file-hash diff.
+- `last_gates` — `{"compile": "PASS|FAIL", "lint": …, "tests": …, "project_specific": …}`, the gate results for the exact tree at `last_head_sha`; feeds § Gates baseline's carry rule. Written only when every gate ran (or was carried) against that tree. A state file reconstructed from PR comments has none.
 
 There is no `last_artifact_sha256` here — a PR's artifact is a diff, so `last_head_sha` plus `last_diff_files` play that role.
 
@@ -271,6 +272,15 @@ Run gates once up front. Record exit codes.
 ```
 
 Record `Gates Baseline (HEAD: <sha>)`: compile / lint / tests / project-specific (PASS or FAIL with exit code).
+
+**Carry a pass already recorded at this exact commit.** Re-running a gate on a tree it already passed proves nothing new. Before running, with the working tree clean, a gate counts as passed when either source records it at HEAD:
+
+- **Prior state.** `last_head_sha` equals HEAD and `last_gates` records the gate `PASS`.
+- **CI.** Every CI job that runs the gate's command finished `success` on this exact HEAD SHA (`gh pr checks`, or `gh run list --commit <sha>` then `gh run view <id> --json jobs`). A job pending, skipped, cancelled or failed does not count, and neither does a run on any other SHA.
+
+**CI still running at HEAD is waited for, not duplicated.** Read `~/.claude/skills/_review-common/ci-gates.md` and run its § Full set, on CI wait on HEAD. Stage 1's audit and diff intake can go on meanwhile.
+
+Run only the gates neither source covers. Record a carried gate as `PASS (carried: state|CI @ <short-sha>)`. Never carry a `FAIL`: a gate red in either source is reproduced locally, by its failing test files alone when CI names them, before it can become `BASELINE_RED`. Stage 1 mechanical fixes change the tree, so a gate they could affect re-runs after them.
 
 A baseline failure is BLOCKING. "It was red before" doesn't exonerate the PR unless `git stash && <cmd>` on `main` reproduces the same failure byte-for-byte. If the baseline is red, emit `BASELINE_RED` blocker and stop — Stage 2 cannot meaningfully prosecute against a broken baseline.
 
@@ -677,21 +687,29 @@ The cost asymmetry justifies this: spawning M focused agents on bounded diff hun
 
 ### Re-run gates after fix application
 
-```bash
-<project compile cmd>
-<project lint cmd>
-<project test cmd>
-<project-specific cmd>
-```
+Two runs, per `~/.claude/skills/_review-common/ci-gates.md`. A repo its § When it applies rules out runs every gate locally in full here instead, before the commit.
 
-Record `Gates after fixes` per gate.
-
-If any gate is RED:
-- Identify which fix caused the regression (stash incrementally, or `git diff` working tree against pre-Stage-3 state).
+**The local set, before the commit.** While applying fixes, check each one with its affected tests only plus the compile gate. After the last fix of the invocation, re-pass fixes included, run the local set once on the final tree. If any gate is RED:
+- Identify which fix caused the regression (`git diff` the working tree against the pre-Stage-3 state).
 - Emit `FIX_INTRODUCED_REGRESSION` blocker per failing gate, naming the offending fix.
 - Do not commit; leave working tree dirty for user inspection.
 
 If all GREEN: proceed to commit.
+
+**The full gates on CI, after the push.** Wait on the pushed HEAD, and execute the PR test plan meanwhile. Record `Gates after fixes` per gate from its jobs. A red job is fixed in this invocation with a new commit, then waited on again. A failure a Stage 3 fix caused that can't be fixed is a `FIX_INTRODUCED_REGRESSION` blocker. The full run is never a subset, and it is always on the commit the verdict names.
+
+**Skip both when nothing changed.** When neither Stage 1 nor Stage 3 edited anything (tree clean, HEAD equals the baseline SHA), the baseline already covers this tree. Record `After fixes: unchanged (no edits; baseline @ <short-sha>)` and do not re-run.
+
+### Notes for later chunks (mandatory before commit)
+
+A note the review leaves for later work belongs in the repo, not only in the verdict. A PR comment is not read by a future plan author, and the state file is a local cache. Collect every note from the personas' `open_questions`, the sweeps' `incidental_observations`, and the review's own reading. A finding filed and fixed this invocation is not a note. Route each one:
+
+- **This PR's own chunk owns it** → it is not a note. Fix it in this invocation, or escalate it as a blocker.
+- **A note the code already answers** → drop it, and state in one line why it is closed. An example is a fixture gap whose mutation an existing test already kills.
+- **Feature-scoped, and a later chunk owns it** → append a row to `features/<feature>/residuals.md` (`<plan-root>/residuals.md` under the tracked layout). Put it under that chunk's heading, in the format `_review-common/round-memory.md` § Round ceiling defines, with the parenthesis `(<severity>, PR <N> review, invocation <M>)`. Create the file with every chunk-index heading on the first row. Before appending, drop a note an open row already states. The row rides in this invocation's fix commits. `/plan-review-v2` then fails that chunk's plan until it disposes the row.
+- **The owning chunk has merged, or the PR is not feature-scoped** → comment on the open issue that owns the work. If no open issue owns it, render the note as an `OPEN_QUESTION` so the director picks the owner.
+
+The verdict posted to the PR carries no notes section. The PR is not where notes are tracked, so it does not list them. Record each routed note in the state file's `per_round_metrics.round_<N>.notes_routed` as `{note, home}`, where `home` is a chunk heading in `residuals.md`, an issue comment link, or the blocker it became. A note dropped as already answered gets `home: "closed — <one-line reason>"`. Report the routed notes to the director in the final reply, one line each, with the home. A note with no home is a compliance failure.
 
 ### Commit fixes in logical chunks
 
@@ -707,7 +725,7 @@ fix: <one-line root-cause description>
 <why this was wrong; reference findings from Stage 2 panel>
 ```
 
-Push when all fixes for the invocation are committed and gates are green locally:
+Push when all fixes for the invocation are committed and the local set is green, then start the CI wait:
 
 ```bash
 git push
@@ -718,7 +736,7 @@ git push
 The PR description's `## Test plan` is the author's own checklist of what proves the change works. A review that does not run it has verified only the project's generic gates — which routinely miss the PR-specific surface: a CLI/script the diff adds, the *other* workspace's suite (`cd mobile && npm test` when the diff is backend-only, and vice versa), a `bash -n` parse, an operator-verification exit-code check. Run **every** item against the pushed post-fix HEAD. Re-running the generic gates is not a substitute — green gates and an un-run test plan is a half-finished review.
 
 1. Parse the `## Test plan` from `gh pr view --json body`. No test-plan section → record `test_plan: none` and proceed to classify.
-2. Run each item's command(s) verbatim. Items overlapping the gate re-run (typecheck/lint/full test) are already satisfied — run the remaining PR-specific ones. Source `.env` when an item needs it (the run-gates-with-env-sourced rule), e.g. an item that invokes a script reading `DATABASE_URL`. Device and simulator items (a Maestro flow, an on-device walk-through, a check at the largest accessibility text size, a "before merge" visual check) are runnable items too. Boot the local iOS simulator, start the backend and Metro from the PR branch, drive the app with Maestro, capture screenshots with `xcrun simctl io booted screenshot`, and set text size with `xcrun simctl ui booted content_size <size>`. Only an item that needs physical hardware the simulator lacks (camera, real push, real payment) may stay open, and it is then a blocker in the verdict, not a footnote.
+2. Run each item's command(s) verbatim. Items overlapping the gates (typecheck/lint/full test) are satisfied by the full gate result at this HEAD, carried or from CI, and are ticked once it is green. Run the remaining PR-specific ones. Source `.env` when an item needs it, e.g. an item that invokes a script reading `DATABASE_URL`. Device and simulator items (an end-to-end UI flow, an on-device walk-through, a check at the largest accessibility text size, a "before merge" visual check) are runnable items too. Boot the local simulator or emulator, start the app's dev servers from the PR branch, drive the app with the project's end-to-end tool, and capture screenshots. Only an item that needs physical hardware the simulator lacks (camera, real push, real payment) may stay open, and it is then a blocker in the verdict, not a footnote.
 3. Disposition each item:
    - **Passes** → tick it.
    - **Fails** → a defect the review must resolve, not annotate around. Fold a fix into the Stage 3 fix set (commit it, re-run gates — the test plan then re-runs against the new HEAD), OR escalate as a blocker (`FIX_INTRODUCED_REGRESSION` if a Stage 3 fix broke it, else `OPEN_QUESTION`) and leave the box unticked.
@@ -771,6 +789,7 @@ State file contents:
 - `last_review_at` ← current UTC timestamp (ISO 8601)
 - `last_verdict` ← the verdict you are about to render (`APPROVED` or `NEEDS_USER_INPUT`)
 - `last_head_sha` ← `git rev-parse HEAD` (post-fix-commit if any commits applied)
+- `last_gates` ← the per-gate results for the tree at `last_head_sha`: CI's on that commit, or the baseline when nothing changed. Omit it when any edit landed after the last full gate run, or when a gate was never run against that tree.
 - `last_diff_files` ← rebuilt from current diff: each path with its current `git rev-parse HEAD:<path>` blob sha
 - `prior_blockers` ← current invocation's unresolved blockers (each with `blocker_class`, `path_or_section`, `summary`, `raised_in_invocation = N+1` for newly-raised, or carried-forward `raised_in_invocation` for ones still open; and `current_reclassification_justification` if this invocation reclassified the blocker from a prior class)
 - `recently_resolved_blockers` ← per the rules below
@@ -807,8 +826,9 @@ Before posting the verdict, verify the convergence machinery actually executed. 
 - [ ] **Priority 1 carry-forward fired when feature-scoped** (§ Classify remaining unresolved findings) — `decisions.md` Read, findings checked against bound entries, contradictions dropped with verbatim citation in `### Retractions`. `feature-scoped: yes` with `checked: 0` is a red flag unless the feature dir genuinely has no decisions.md (state so).
 - [ ] **The PR test plan was executed and ticked off** (§ Execute the PR test plan) — every item run against final HEAD, passing boxes ticked via `gh pr edit --body-file`, drifted counts corrected, failing items fixed in-PR or escalated. Unchecked runnable boxes, or boxes ticked without running, are a SKILL.md violation. No test plan → `test_plan: none`.
 - [ ] **Remediation-completeness questions ran on every `resolved` prior blocker** — *closed?* is the Prior-blocker consistency check; *swept?* and *recorded?* are these two. One `remediation_completeness` entry per prior blocker, each with a non-empty `coupled_sites_checked` and an explicit `decisions_entry` (a heading, `none` with its class, or `n/a — not feature-scoped`). A `resolved` entry with empty `coupled_sites_checked` answered only *closed?* — re-run it. Every filed `REMEDIATION_INCOMPLETE` / `DECISIONS_PROVENANCE_GAP` appears in the verdict, undropped by carry-forward.
+- [ ] **Every note for later work has a durable home** (§ Notes for later chunks). Each is a `residuals.md` row committed in this PR, an issue comment, or a blocker, and has a `notes_routed` entry naming that home. The posted verdict has no notes section.
 - [ ] **State file was written** — capture the path and a sha256 (or word count + hash) so the verdict's "State persisted" line is honest, not invented.
-- [ ] **The verdict banner will end the response** — the banner script runs (`--skill /review-pr-v2`) after the PR review posts, and its fenced stdout is the last thing in the response.
+- [ ] **The verdict banner will end the response** — the banner script runs (`--skill /review-pr-v2 --pr <N>`, no `--next`) after the PR review posts, and its fenced stdout is the last thing in the response.
 
 If any checkbox is "no", stop. Surface to the user: "Compliance self-check failed at step <X>. Re-run the missed step or re-spawn personas with correct prompt before posting verdict." Do not post a verdict whose attestations would be lies.
 
@@ -852,8 +872,8 @@ gh pr review <--request-changes if NEEDS USER INPUT, else --comment> --body "$(c
 If any attestation reads "no", you posted a verdict whose convergence machinery did not run. That is a SKILL.md violation, not a verdict the user should trust.
 
 ### Gates
-- Baseline: compile=PASS, lint=PASS, tests=PASS, project-specific=PASS
-- After fixes: compile=PASS, lint=PASS, tests=PASS, project-specific=PASS
+- Baseline: compile=PASS, lint=PASS, tests=PASS, project-specific=PASS (a carried gate reads `PASS (carried: state|CI @ <short-sha>)`)
+- After fixes: compile=PASS, lint=PASS, tests=PASS, project-specific=PASS | unchanged (no edits; baseline @ <short-sha>)
 
 ### Stage 1 audit
 - Repo reality: <count> identifiers/paths/CI verified
@@ -940,7 +960,7 @@ SKILL.md cannot enforce its own machinery — the orchestrator follows it volunt
 - **Stage 2 agents return fix lists; never edit files or commit.** All edits are applied by Stage 3 in one pass.
 - **Stage 3 applies round-memory tag filtering before critical-pair filtering** (§ Filter against round-memory tags) — `targets_unchanged_file: yes` without (a)+(b) justification auto-retracts; `regression_risk: yes` without a named failure mode downgrades severity.
 - **Stage 3 applies critical-pair policies before applying fixes.** Findings contradicting a policy are retracted, not relitigated.
-- **Stage 3 re-runs gates after applying fixes.** A fix that breaks a gate is `FIX_INTRODUCED_REGRESSION`, not a CLEAN-with-warning.
+- **Stage 3 runs the local set before its commit and gets the full gates from CI after its push** (§ Re-run gates after fix application). No verdict posts until CI has finished on the HEAD it names, and APPROVED needs it green. A fix that breaks a gate is `FIX_INTRODUCED_REGRESSION`, not a CLEAN-with-warning. Only an invocation that edited nothing skips the re-run, and only a pass recorded at the exact HEAD SHA is carried into the baseline.
 - **Stage 3 verifies its own edits** (§ Post-fix premise verification) — a false claim in rewritten comment/docstring/schema/plan prose emits `FIX_INTRODUCED_PREMISE_INVERSION` and blocks the verdict; no commits land until resolved. Verification runs main-thread, not as a sub-agent.
 - **Stage 3 same-round focused re-prosecution is mandatory** when ANY of: orchestrator fix count > 0, falsified-claim count > 0, or HEAD changed (§ Same-round focused re-prosecution) — skipping it lets persona-class defects in the rewrite bake in unnoticed. Bounded to exactly one re-pass.
 - **Stage 3 carry-forward consultation runs two priorities in order on feature-scoped PRs** (§ Classify remaining unresolved findings): Priority 1 — bound `decisions.md` entries retract contradicting findings, with citation. Priority 2 — prior-blocker classification consistency against `prior_blocker_audit`. Authority: `decisions.md` > `recently_resolved_blockers` > prior verdict text. Non-feature-scoped PRs run Priority 2 only.
@@ -964,7 +984,7 @@ SKILL.md cannot enforce its own machinery — the orchestrator follows it volunt
 - **No PR exists:** tell the user to run `/open-pr` first, stop.
 - **Baseline gates RED:** emit `BASELINE_RED` blocker, skip Stage 2/3.
 - **Persona file not found:** synthesize the equivalent role from the persona's name and the audit report.
-- **Stage 2 finds zero issues:** Stage 3 still runs (apply Stage 1 fixes if any, re-run gates, commit, post APPROVED). The gate re-run is the integrity check.
+- **Stage 2 finds zero issues:** Stage 3 still runs (apply Stage 1 fixes if any, re-run gates if anything changed, commit, post APPROVED). With no edits at all, the baseline stands as the after-fix result.
 - **All Stage 2 findings retracted:** treat as zero findings; APPROVED if gates pass and no blockers.
 - **Working tree has uncommitted changes at start:** stash, run review, surface to user. Do not silently include user's WIP in the tribunal's commits.
 - **HEAD changes mid-review** (user pushed during review or remote landed): emit `REPO_STATE_DRIFT`, do not commit, ask user to re-invoke.

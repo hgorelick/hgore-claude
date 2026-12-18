@@ -1034,6 +1034,88 @@ class EngineeringPlanData:
     count_claims: list[tuple[str, int, str]] = field(default_factory=list)  # (phrase, n, kind)
     section_words: dict[str, int] = field(default_factory=dict)
     lineage_mentions: list[str] = field(default_factory=list)
+    # Wave column and Code deps refs. `chunk_index` deps hold in-plan slugs only, with
+    # `*` already expanded. A plan closed by /ep-close is frozen, so the rules that
+    # arrived after it closed do not apply to it.
+    closed: bool = False
+    wave_column_present: bool = False
+    waves: dict[str, str] = field(default_factory=dict)
+    cross_refs: dict[str, list[str]] = field(default_factory=dict)
+    deps_prose: dict[str, str] = field(default_factory=dict)
+    graph_wave_labels: list[str] = field(default_factory=list)
+
+
+# A wave label is an integer, with one lowercase letter for a wave inserted later
+# between two others (`1b` sorts after `1`, before `2`).
+WAVE_LABEL_RE = re.compile(r"^(\d+)([a-z]?)$")
+CLOSED_MARKER_RE = re.compile(r"<!--\s*Status:\s*closed", re.IGNORECASE)
+GRAPH_WAVE_LABEL_RE = re.compile(r"^\s*Wave[\s-]+([0-9]+[a-z]?|[A-Z])\b", re.MULTILINE)
+EMPTY_DEPS = {"", "—", "-", "–", "none"}
+
+
+def wave_key(label: str) -> tuple[int, str]:
+    m = WAVE_LABEL_RE.match(label)
+    return (int(m.group(1)), m.group(2)) if m else (10**9, label)
+
+
+def resolve_plan_ref(features_dir: Path, ref: str) -> tuple[Path | None, str | None]:
+    """Resolve a plan reference to the directory holding its engineering plan.
+
+    The forms are `<feature>` (flat, or tracked with one track), `<feature>/<track>`,
+    and a bare `<track>` that exactly one feature carries. Returns (root, None), or
+    (None, reason).
+    """
+    if "/" in ref:
+        feature, track = ref.split("/", 1)
+        root = features_dir / feature / "plans" / track
+        if (root / "engineering-plan.md").is_file():
+            return root, None
+        return None, f"no engineering plan at features/{feature}/plans/{track}/"
+    flat = features_dir / ref / "engineering-plan.md"
+    tracks = sorted((features_dir / ref).glob("plans/*/engineering-plan.md"))
+    if flat.is_file() and tracks:
+        return None, f"features/{ref} has both a flat and a tracked engineering plan"
+    if flat.is_file():
+        return flat.parent, None
+    if len(tracks) == 1:
+        return tracks[0].parent, None
+    if len(tracks) > 1:
+        names = ", ".join(t.parent.name for t in tracks)
+        return None, f"features/{ref} has several tracks; name one as {ref}/<track>: {names}"
+    hits = sorted(features_dir.glob(f"*/plans/{ref}/engineering-plan.md"))
+    if len(hits) == 1:
+        return hits[0].parent, None
+    if len(hits) > 1:
+        names = ", ".join(str(h.parent.relative_to(features_dir)) for h in hits)
+        return None, f"track name {ref} is ambiguous across features: {names}"
+    return None, f"no feature or track named {ref} has an engineering plan"
+
+
+def feature_is_closed(artifact: Path) -> bool:
+    """A feature the director closed whole, listed in lint-config.json `closed_features`.
+
+    The /ep-close marker records one closed plan. The list records a closed feature, so
+    its docs stay frozen even where a plan predates the marker.
+    """
+    root = _feature_root(artifact)
+    config = load_config(artifact.resolve().parent) or {}
+    return bool(root) and root.name in config.get("closed_features", [])
+
+
+def features_dir_of(plan_file: str) -> Path | None:
+    for parent in Path(plan_file).resolve().parents:
+        if parent.name == "features":
+            return parent
+    return None
+
+
+def _deps_cell_prose(cell: str) -> str | None:
+    """Text left in a Code deps cell once its refs and parenthetical notes are gone."""
+    rest = re.sub(r"`[^`]*`", "", cell)
+    while re.search(r"\([^()]*\)", rest):
+        rest = re.sub(r"\([^()]*\)", "", rest)
+    rest = " ".join(rest.replace(",", " ").split())
+    return None if rest.lower() in EMPTY_DEPS else rest
 
 
 NUMBER_WORDS = {
@@ -1098,6 +1180,7 @@ ACCEPTANCE_CHUNK_RE = re.compile(
 
 def parse_engineering_plan(path: Path, text: str) -> EngineeringPlanData:
     plan = EngineeringPlanData(file=str(path))
+    plan.closed = bool(CLOSED_MARKER_RE.search(text)) or feature_is_closed(path)
     text = strip_html_comments(text)
     sections = split_sections(text, level=2)
 
@@ -1114,7 +1197,10 @@ def parse_engineering_plan(path: Path, text: str) -> EngineeringPlanData:
                 (i for i, c in enumerate(header) if "dep" in c),
                 3 if intent_col is not None else 2,
             )
+            wave_col = next((i for i, c in enumerate(header) if c == "wave"), None)
             plan.intent_column_present = intent_col is not None
+            plan.wave_column_present = wave_col is not None
+            starred: list[str] = []
             for row in rows[1:]:
                 if len(row) < 2:
                     continue
@@ -1124,10 +1210,33 @@ def parse_engineering_plan(path: Path, text: str) -> EngineeringPlanData:
                 if not slug_match:
                     continue
                 slug = slug_match.group(1)
-                deps = [m.group(1) for m in re.finditer(r"`([^`]+)`", deps_cell)]
+                deps: list[str] = []
+                for m in re.finditer(r"`([^`]+)`", deps_cell):
+                    ref = m.group(1).strip()
+                    if ref == "*":
+                        starred.append(slug)
+                    elif "/" in ref:
+                        plan.cross_refs.setdefault(slug, []).append(ref)
+                    else:
+                        deps.append(ref)
+                prose = _deps_cell_prose(deps_cell)
+                if prose:
+                    plan.deps_prose[slug] = prose
                 plan.chunk_index.append((slug, name_cell.strip(), deps))
                 if intent_col is not None and len(row) > intent_col:
                     plan.chunk_intents[slug] = row[intent_col].strip().strip("`*").lower()
+                if wave_col is not None and len(row) > wave_col:
+                    plan.waves[slug] = row[wave_col].strip().strip("`")
+            # `*` is every other chunk in this plan's index, so a sink never goes stale.
+            all_slugs = [s for s, _, _ in plan.chunk_index]
+            plan.chunk_index = [
+                (s, n, sorted(set(d) | {o for o in all_slugs if o != s}) if s in starred else d)
+                for s, n, d in plan.chunk_index
+            ]
+
+    graph_body = find_section(sections, "Dependency graph")
+    if graph_body:
+        plan.graph_wave_labels = GRAPH_WAVE_LABEL_RE.findall(graph_body)
 
     # Brief mapping: presence of the Goal-verification columns (Goals `Verified by`,
     # Non-goals `Kind`). Structural only — coverage-vs-brief is the review's job.
@@ -1241,6 +1350,81 @@ def parse_engineering_plan(path: Path, text: str) -> EngineeringPlanData:
     return plan
 
 
+def _lint_waves_and_deps(plan: EngineeringPlanData, report: LintReport) -> None:
+    """The Wave column and the Code deps cell: the machine-read half of the chunk graph.
+
+    The drawn Dependency graph is for people. /parallel-* resolves waves and deps from
+    these two columns alone, so they must parse without judgment.
+    """
+    if plan.closed:
+        return
+    f = plan.file
+    for slug, prose in plan.deps_prose.items():
+        report.add(
+            "FAIL", f, "deps-cell-prose",
+            f"chunk `{slug}`'s Code deps cell carries text that is not a backticked "
+            f"ref or a parenthetical note: {prose!r}. Write each dep as `slug`, "
+            "`<plan>/slug` for another plan, or `*` for every other chunk here. "
+            "Operational prerequisites belong in Manual gates.",
+        )
+    features = features_dir_of(f)
+    for slug, refs in plan.cross_refs.items():
+        for ref in refs:
+            plan_ref, _, target = ref.rpartition("/")
+            root, err = resolve_plan_ref(features, plan_ref) if features else (None, "no features/ directory above this plan")
+            if root is None:
+                report.add("FAIL", f, "dep-ref-unresolved", f"chunk `{slug}` depends on `{ref}`: {err}")
+                continue
+            if target == "*":
+                continue
+            other = _cached_index_slugs(str(root / "engineering-plan.md"))
+            if target not in other:
+                report.add(
+                    "FAIL", f, "dep-ref-unresolved",
+                    f"chunk `{slug}` depends on `{ref}`, but `{target}` is not in the "
+                    f"Chunk index of {root.relative_to(features)}",
+                )
+    if not plan.wave_column_present:
+        report.add(
+            "FAIL", f, "wave-column-missing",
+            "Chunk index has no Wave column. Columns are Slug | Chunk | Intent | Wave | "
+            "Code deps, and the Wave column is the only source of a chunk's wave.",
+        )
+        return
+    for slug, label in plan.waves.items():
+        if not WAVE_LABEL_RE.match(label):
+            report.add(
+                "FAIL", f, "wave-label-shape",
+                f"chunk `{slug}` has wave {label!r}. A wave is an integer, with one "
+                "lowercase letter for an inserted wave: `2`, `2b`.",
+            )
+    for slug, _, deps in plan.chunk_index:
+        mine = plan.waves.get(slug, "")
+        if not WAVE_LABEL_RE.match(mine):
+            continue
+        for dep in deps:
+            theirs = plan.waves.get(dep, "")
+            if WAVE_LABEL_RE.match(theirs) and wave_key(theirs) >= wave_key(mine):
+                report.add(
+                    "FAIL", f, "wave-order",
+                    f"chunk `{slug}` (wave {mine}) depends on `{dep}` (wave {theirs}). "
+                    "Every dep sits in an earlier wave, so a whole wave can run at once.",
+                )
+    known = set(plan.waves.values())
+    for label in sorted(set(plan.graph_wave_labels) - known, key=wave_key):
+        report.add(
+            "WARN", f, "graph-wave-label-unknown",
+            f"Dependency graph draws `Wave {label}`, which no Chunk index row carries. "
+            "The Wave column is the authority; relabel or drop the drawn label.",
+        )
+
+
+@lru_cache(maxsize=None)
+def _cached_index_slugs(plan_file: str) -> frozenset[str]:
+    path = Path(plan_file)
+    return frozenset(s for s, _, _ in parse_engineering_plan(path, read_text(path)).chunk_index)
+
+
 def lint_engineering_plan(plan: EngineeringPlanData, report: LintReport) -> None:
     f = plan.file
     if not plan.chunk_index:
@@ -1321,6 +1505,7 @@ def lint_engineering_plan(plan: EngineeringPlanData, report: LintReport) -> None
             "items need an assert-absence test. See GOAL_VERIFICATION_GAP.",
         )
 
+    _lint_waves_and_deps(plan, report)
     _lint_chunk_intents(plan, edges, report)
     _lint_invariants(plan, report)
     _lint_threat_model(plan, report)

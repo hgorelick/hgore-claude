@@ -145,7 +145,7 @@ Filed by `/plan-review-v2`'s Round Memory Pass — the chunk-layer analog of `FE
 
 ## Carried residuals (chunk-plan review)
 
-Filed by `/plan-review-v2`'s engineering-plan trace (Stage 1a) against `residuals.md`, the tracked file the engineering-plan review fills past its round ceiling (`round-memory.md` § Round ceiling).
+Filed by `/plan-review-v2`'s engineering-plan trace (Stage 1a) against `residuals.md`, the tracked file the engineering-plan review fills past its round ceiling (`round-memory.md` § Round ceiling) and `/review-pr-v2` fills with its notes for later chunks.
 
 | Class | Meaning | Resolution |
 |---|---|---|
@@ -158,7 +158,7 @@ Filed by `/plan-review-v2`'s engineering-plan trace (Stage 1a) against `residual
 Every reviewer ends its response with a verdict banner, and **nothing follows it**, so the user never scrolls up to find the outcome. The banner is **byte-identical across every reviewer and every run** because a shared script renders it — do **not** hand-format it. Run this as the final action, after the state file is persisted:
 
 ```bash
-python3 ~/.claude/skills/_review-common/verdict_banner.py "<STATUS>" <ROUND> [<BLOCKERS>] --skill /<this-reviewer> [--next "<one line>"]
+python3 ~/.claude/skills/_review-common/verdict_banner.py "<STATUS>" <ROUND> [<BLOCKERS>] --skill /<this-reviewer> [--next "<one line>"] [--pr <number>]
 ```
 
 - `<STATUS>` — the reviewer's chosen gate value verbatim: `APPROVED`, `NEEDS USER INPUT`, or — from the three-state reviewers, `/engineering-plan-review-v2` and `/vision-review` — `CLOSED`. Quote it; it contains spaces. Any other value is rejected.
@@ -166,6 +166,7 @@ python3 ~/.claude/skills/_review-common/verdict_banner.py "<STATUS>" <ROUND> [<B
 - `<BLOCKERS>` — the open-blocker count. Pass it for `NEEDS USER INPUT`; omit or `0` on a clean verdict.
 - `--skill` — always pass it: this reviewer's slash-command name, e.g. `--skill /plan-review-v2`. On `NEEDS USER INPUT` the script renders the canned Next line from it (`resolve the blockers above (or /explain-blockers), then re-invoke /<this-reviewer>`) and ignores any `--next` text, so blocked-verdict wording never varies.
 - `--next` — one line, honored only on a clean verdict: the next step in the pipeline (for `/plan-review-v2` at a second consecutive APPROVED: `plan-doc PR auto-opened — <url>`, or the manual-open analysis line when §3h skipped the auto-open). On `NEEDS USER INPUT`, omit it.
+- `--pr` — `/review-pr-v2` only, required on `APPROVED`: the PR number. The script runs `merge-and-cleanup/pr_ready.py` on it and words the Next line from that, ignoring `--next`. So the banner says "merge on ask" only when the merge bar is met, and a run that pushed fixes always reads "run /review-pr-v2 again". Run it after the verdict posts, so the readiness check counts this verdict.
 
 The script's stdout is a complete fenced markdown block, fences included. Emit it **verbatim** as the last lines of your response — do not rewrap, re-space, re-order, or restyle it, and never add a second fence around it or strip its own. It prints exactly:
 
@@ -185,7 +186,7 @@ The `VERDICT` and `Round` lines are fixed by the script — same status and roun
 
 **Every terminal path banners.** A response that ends the reviewer — full round, mid-cycle `Status: needs-user-input` refusal, compatibility-gate failure, or any other abort — ends with this banner. Refusal and abort paths render `NEEDS USER INPUT` with the open-item count (`1` when the refusal itself is the only item) and this reviewer's `--skill`. Only a user interrupt may leave a response bannerless.
 
-**The triage pair banners too.** `/explain-blockers` and `/solve-blockers` end their responses with the same script, using the triage statuses. `--skill` there names the SOURCE skill (the reviewer or author whose verdict was triaged), and `<ROUND>` is the source verdict's round (`?` when the source carried none). An author runs once per cycle, so for an author source the script names its paired reviewer as the next step (`/plan-author` → `/plan-review-v2`, and so on up the chain). Pass `--rerun` only on the `DRAFT_EMITTED` refusal, whose next step really is the author again:
+**The triage pair banners too.** `/explain-blockers` and `/solve-blockers` end their responses with the same script, using the triage statuses. `--skill` there names the SOURCE skill (the reviewer or author whose verdict was triaged), and `<ROUND>` is the source verdict's round (`?` when the source carried none). An author runs once per cycle, so for an author source the script names its paired reviewer as the next step (`/plan-author` → `/plan-review-v2`, and so on up the chain). Pass `--rerun` only on the `DRAFT_EMITTED` refusal, whose next step really is the author again. Pass `--parallel /<parallel-skill>` when the triaged verdict came from a lane of a `/parallel-review-pr` or `/parallel-plan-review` run still going in this session: that run launches the lane's next review itself, so the Next line names the running run and tells the user there is nothing to invoke. Omit it for a single review and for a parallel run that has already ended:
 
 - **`RESOLVED`** — fixes were applied this response (picks applied, auto-fixes landed, or the solve apply step ran). `<BLOCKERS>` = blockers the applied fixes cover. Canned Next: `re-invoke /<source-skill> to validate the resolutions`, or `run /<paired-reviewer> to validate the resolutions` for an author source.
 - **`DECISIONS PENDING`** — the report is rendered and the calls sit with the user (apply declined, or the response ends without applying). `<BLOCKERS>` = open decision count. Canned Next: `make the calls above, then re-invoke /<source-skill>`, or `make the calls above, then run /<paired-reviewer>` for an author source.

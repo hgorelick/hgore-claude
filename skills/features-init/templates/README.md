@@ -92,8 +92,8 @@ Required sections (see `_template/engineering-plan.md`), in order:
 - **Brief mapping** — restate each Goal and User-facing change from the brief, then map it to the chunk(s) that deliver it. This is the load-bearing link between the two stages — if it's hand-wavy, re-read the brief or re-think the chunks.
 - **Architecture summary** — one or two paragraphs on the approach. May introduce technical concepts the brief deliberately avoided.
 - **Decisions closure** — cross-chunk decisions resolved at engineering-plan time, before any chunk starts. Prevents re-litigation and quiet divergence across chunks. Decisions affecting only one chunk belong in that chunk's plan, not here.
-- **Chunk index** — list of every chunk + its code deps, identified by slug. Columns are exactly `Slug | Chunk | Code deps`. Slugs are stable references for the dependency graph and per-chunk plans.
-- **Dependency graph** — explicit DAG (even if linear). States which chunks can run in parallel vs. must be sequential. `/plan-lint` enforces DAG acyclicity and resolves every dep slug against the Chunk index.
+- **Chunk index** — list of every chunk + its intent, wave and code deps, identified by slug. Columns are exactly `Slug | Chunk | Intent | Wave | Code deps`. The Wave and Code deps columns are the machine-read graph: every in-plan dep sits in an earlier wave, and a deps cell holds only backticked refs (`slug`, `<plan>/slug`, `*`, `<plan>/*`) or `—` for none. Slugs are stable references for the dependency graph and per-chunk plans.
+- **Dependency graph** — a drawing of the DAG for people (even if linear). States which chunks can run in parallel vs. must be sequential. Any `Wave <label>` heading in it uses a label from the Wave column, and every chunk drawn under it carries that label. `/plan-lint` enforces DAG acyclicity, wave order and the deps-cell format, and resolves every dep ref.
 - **Goal scope** — *tracked features only.* Declares clause by clause which parts of which brief Goals this plan owns and which belong to a sibling track. Required whenever a feature has more than one engineering plan: without it, a reviewer cannot distinguish a deliberate hand-off from a dropped clause, and a clause both plans disclaim ships nowhere while each plan reviews clean.
 - **Risks / unknowns** — anything that might force re-planning mid-feature. Technical unknowns live here, not in the brief.
 - **Rollout plan** — flags, migration order, monitoring. Where applicable.
@@ -130,7 +130,7 @@ Required sections (see `_template/chunk.md`):
 - **Context pack** — exact files, prior PRs, design docs Claude must read before starting. The point is to skip the rediscovery phase next session.
 - **Factoring Contract** — machine-checkable structural contract: Owns (writes), Reads (no writes), Forbidden, Single concern, No scaffolding, Abstraction earns its place. Subsumes the older "Files to touch" + "Files to create" sections — Owns carries those file-level annotations now. `/plan-lint` rejects the chunk if any field is missing or violates a structural rule.
 - **Contracts / types changed** — API shapes, DB schema, prop signatures. Anything other code depends on.
-- **Tests to add** — unit, integration, e2e. Specific cases, not "test the thing."
+- **Tests to add** — unit, integration, e2e proof obligations: what must be proven and what fails on a wrong implementation. Not a list of test cases, and not "test the thing."
 - **Acceptance criteria** — observable, testable conditions for "done." Each item must name a command, test, file+symbol, gate, or user-visible behavior — not a vague verb like "implement", "complete", or "ensure". `/plan-lint` rejects vague items.
 - **Review checklist** — what the human will eyeball before approving. Screenshots, flows to click, perf numbers, etc.
 - **Out of scope** — what this chunk will *not* touch (deferred to later chunks, or excluded by the brief's Scope buckets).
@@ -151,6 +151,12 @@ Format:
 ```
 
 `bound` entries live under a `## Active (bound)` heading; when a later decision replaces one, flip the old entry to `superseded by "<new title>" (<date>)` and move it under `## Archived (superseded / obsolete)`. Only `## Active` entries bind — a stale entry left reading `bound` would silently override the wider decision that replaced it. See `_template/decisions.md` for the full two-section layout and the supersede-in-two-steps rule.
+
+## Carried residuals (`residuals.md`)
+
+A long engineering-plan review stops promoting minor findings to blockers past its round ceiling. It carries them instead, and they land here, one checkbox row each, under a heading per chunk slug plus `Manual gates` and `Plan-wide`. A PR review writes here too: every note it leaves for a later chunk becomes a row under that chunk, committed in the same PR. Nothing else writes the file, and a feature whose reviews carry nothing has none.
+
+Each chunk plan disposes every row under its own heading, and every `Plan-wide` row naming it, in a `## Carried residuals` section: fixed in the plan (cite the section), already settled (cite the engineering-plan section or `decisions.md` entry), or moved to the owner a bound decision names. The plan's PR ticks those rows. The chunk whose PR first exercises a manual gate disposes that gate's rows. `/plan-review-v2` fails a chunk plan that leaves a row of its own unticked and undisposed. A ticked row is never unticked or deleted. Under the tracked layout the file sits beside each track's engineering plan.
 
 ## Lifecycle
 

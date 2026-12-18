@@ -240,6 +240,12 @@ Budget rules require `features/lint-config.json`; without it they skip.
 | `decision-unresolved` | FAIL | A Decisions Closure row has a resolution that is empty, "TBD", or "figure out later". |
 | `dep-unknown` | FAIL | A Code-deps cell references a slug not in the Chunk Index. |
 | `dep-cycle` | FAIL | Dependency graph has a cycle. |
+| `wave-column-missing` | FAIL | The Chunk index has no `Wave` column. It is the only source of a chunk's wave, and the `/parallel-*` skills cannot resolve a plan without it. Skipped on a closed plan: one `/ep-close` marked, or any plan of a feature in `lint-config.json` `closed_features`. |
+| `wave-label-shape` | FAIL | A `Wave` cell is not an integer, or an integer plus one lowercase letter for an inserted wave (`2b`). |
+| `wave-order` | FAIL | A chunk depends on a chunk in the same or a later wave. Every in-plan dep sits in an earlier wave, so a whole wave can run at once. |
+| `deps-cell-prose` | FAIL | A Code-deps cell carries text other than backticked refs and parenthetical notes. Refs are `slug`, `<plan>/slug`, `*` (every other chunk here) or `<plan>/*`. Operational prerequisites belong in Manual gates. Skipped on a closed plan. |
+| `dep-ref-unresolved` | FAIL | A `<plan>/slug` ref names a plan that does not resolve, or a slug not in that plan's Chunk index. `<plan>` is a feature, `<feature>/<track>`, or a track name one feature carries. |
+| `graph-wave-label-unknown` | WARN | The drawn Dependency graph has a `Wave <label>` heading that no Chunk index row carries. The column is the authority. |
 | `goals-verified-by-missing` | WARN | Brief mapping → Goals table has no `Verified by` column. Every Goal needs an executable acceptance proof (or `Manual review — <reason>`). Structural presence only; coverage-vs-brief is the review's `GOAL_VERIFICATION_GAP` gate (plan-lint has no brief). |
 | `non-goals-kind-missing` | WARN | Brief mapping → Scope enforcement table has no `Kind` column (`testable-absence` \| `scope-boundary` \| `deferred-tracked`). Testable scope items need an assert-absence test. |
 | `decisions-closure-missing-bound-chunks` | FAIL / WARN | No `Chunks bound by it` column. Downgraded to WARN when the resolutions name their bound slugs inline, or when each row cites `decisions.md` — both older shapes still let a later amendment find the sweep list. |

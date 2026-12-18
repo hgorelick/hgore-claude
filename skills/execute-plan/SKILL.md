@@ -1,12 +1,12 @@
 ---
 name: execute-plan
-description: Implements a reviewed chunk plan end-to-end — TDD-first, contract-respecting, PR-ready — treating the plan as binding and surfacing would-be amendments as blockers instead of editing them. When the project provides a worktree bootstrap script, runs inside an isolated worktree. Use after `/plan-review-v2` approves; it auto-opens the chunk's PR on a clean (COMPLETE) verdict.
+description: Implements a reviewed chunk plan end-to-end — TDD-first, contract-respecting, PR-ready — treating the plan as binding and surfacing would-be amendments as blockers instead of editing them. When the project provides a worktree bootstrap script (a root worktree.sh), runs inside an isolated worktree. Use after `/plan-review-v2` approves; it auto-opens the chunk's PR once the local gates are green, then gets the full suites from CI.
 user-invocable: true
 ---
 
 # Execute Plan — TDD-First Chunk Implementation
 
-Once a chunk plan has been authored by `/plan-author` and reviewed by `/plan-review-v2` (both APPROVED), the contract is set and the on-disk file has no `Status:` frontmatter (the author skill removes it on a successful APPROVED emission). This skill drives the implementation through TDD with the Factoring Contract enforced at every gate, then auto-opens the chunk's PR into `main` on a clean (COMPLETE) verdict; the user runs `/review-pr-v2` next in a fresh context. Never edits the plan; never edits decisions.md without surfacing as `OPEN_QUESTION`; never weakens tests to pass.
+Once a chunk plan has been authored by `/plan-author` and reviewed by `/plan-review-v2` (both APPROVED), the contract is set and the on-disk file has no `Status:` frontmatter (the author skill removes it on a successful APPROVED emission). This skill drives the implementation through TDD with the Factoring Contract enforced at every gate, then auto-opens the chunk's PR into `main` and waits for green CI on it; the user runs `/review-pr-v2` next in a fresh context. Never edits the plan; never edits decisions.md without surfacing as `OPEN_QUESTION`; never weakens tests to pass.
 
 This is the implementer-side analog of `/plan-author` — chunk plans are written for an implementer with no context, and Claude is that implementer.
 
@@ -52,17 +52,18 @@ HEAD record                   (deterministic; instant)
   ↓ git rev-parse HEAD recorded (re-checked at AC sweep + pre-/open-pr)
   ↓ (plan-readiness re-lint + baseline suite intentionally skipped — trusted-plan fast path)
 Test-first authoring          (LLM judgment, applies edits)
-  ↓ writes every "Tests to add" case from the plan; runs the suite; expects new tests to FAIL (RED)
+  ↓ writes tests proving every "Tests to add" obligation from the plan; runs the suite; expects new tests to FAIL (RED)
 Minimal implementation        (LLM judgment, applies edits)
   ↓ smallest delta to flip new tests to GREEN; honors Factoring Contract Owns (writes) / Reads (no writes) / Forbidden
 Acceptance-criteria sweep     (LLM judgment + deterministic verification)
   ↓ every AC item observed; commands run, behaviors checked, files created
   ↓ HEAD re-check on entry
 Pre-PR verification           (deterministic gates)
-  ↓ typecheck = 0 errors; lint = clean; full test suite = green; /plan-lint = clean
+  ↓ local set: typecheck = 0 errors; lint = clean; affected tests = green; /plan-lint = clean
   ↓ HEAD re-check before hand-off
-Auto-open the PR (inline)     (git + gh directly, not the /open-pr skill; only on a COMPLETE verdict)
+Auto-open the PR (inline)     (git + gh directly, not the /open-pr skill; only with the local set green)
   ↓ unless --no-pr; skipped on a BLOCKED verdict — the blocker is surfaced instead
+CI verification               (full suites on CI; COMPLETE needs them green)
 Stop                          (user starts /review-pr-v2 in a fresh context — never auto-run)
 ```
 
@@ -126,7 +127,7 @@ The plan has explicit upstream authority sources. The implementer must Read them
 1. **`features/<feature>/decisions.md`** (if the chunk plan is under `features/`) — durable arbitration record. Bound entries CANNOT be contradicted by the implementation. Only Active-section `Status: bound` entries are authoritative — a `superseded`/`obsolete` entry in the `## Archived` tail does not bind, so read the `## Active (bound)` section (per `~/.claude/skills/_review-common/principles.md` § What counts as a bound entry). If the chunk plan asserts something contradicting a bound decision, this is a chunk-plan defect surfaced via `PLAN_AMENDMENT_NEEDED`; stop and ask the user to re-invoke `/plan-author`. Skip if the file does not exist (freestanding plans).
 2. **`<plan-root>/engineering-plan.md`** (if the chunk plan is under `features/`) — chunk DAG, cross-chunk invariants, decisions closure. Verify:
    - The chunk's slug appears in the chunk index.
-   - The chunk's `Code deps` (other slugs) are either already shipped on `main` (check git log) OR present in the working directory's prior chunks already merged. Unmet deps → stop and surface.
+   - The chunk's `Code deps` are either already shipped on `main` (check git log) OR present in the working directory's prior chunks already merged. A `<plan>/slug` ref names a chunk in another plan; `*` means every other chunk in this plan. Unmet deps → stop and surface.
    - Cross-chunk invariants in the engineering plan's Invariants section apply to this chunk's implementation.
 3. **`features/<feature>/brief.md`** (if the chunk plan is under `features/`) — Goals, Non-goals, User-facing changes. The chunk plan's Brief link section names the brief Goals this chunk serves; the implementation must deliver them.
 4. **The chunk plan itself** — the contract.
@@ -178,11 +179,11 @@ Let `SLUG` = the chunk's prefix-free slug (the same slug used for the H1 / branc
 
 1. **Existing-worktree guard.** If `$WT_PATH` already exists:
    - `--resume` → adopt it: re-anchor to `$WT_PATH`, confirm its checked-out branch is `SLUG`, skip creation, continue at HEAD record.
-   - otherwise → refuse `WORKTREE_EXISTS` (a prior run's worktree is still on disk; run `/cleanup-worktree <SLUG>` first, or pass `--resume`).
-2. **Sync + pin the base.** `git -C "$MAIN_ROOT" fetch origin main`. Then pin the branch to `origin/main` explicitly rather than forking off whatever the shared checkout currently has checked out — a concurrent session may have moved the primary tree's HEAD (the shared-tree branch-creation race): `git -C "$MAIN_ROOT" branch "$SLUG" origin/main`. If that branch already exists with no worktree (a leftover from an aborted create), reuse it under `--resume`; otherwise refuse `BRANCH_EXISTS`.
-3. **Provision.** `"$WT_SCRIPT" create "$SLUG"`. Because the branch already exists at `origin/main`, `worktree.sh` checks it out into `$WT_PATH` (it does not fork a new branch off HEAD), then runs the repo's provisioning (for example: an isolated database stack, dependencies, seed-data restore, pending migrations, seed — **can take a few minutes**, heavy by design). A non-zero exit means `worktree.sh` already auto-rolled-back its partial state; surface the script's stderr as `WORKTREE_PROVISION_FAILED` and stop.
-4. **Verify base == origin/main.** `git -C "$WT_PATH" rev-parse HEAD` must equal `git -C "$MAIN_ROOT" rev-parse origin/main`. Mismatch → refuse `WORKTREE_BASE_DRIFT`, tear the worktree down (`/cleanup-worktree <SLUG>`), and stop. This is the "verify the new base == `origin/main`" gate the shared-tree race demands.
-5. **Re-anchor.** Set the working directory to `$WT_PATH` for every subsequent stage. All `npm run lint|typecheck|test`, all DB access, `/plan-lint`, `/open-pr`, and `/review-pr-v2` run from inside `$WT_PATH` against its isolated backend/mobile and its own database.
+   - otherwise → refuse `WORKTREE_EXISTS` (a prior run's worktree is still on disk; run `/merge-and-cleanup <SLUG>` first, or pass `--resume`).
+2. **Sync + pin the base.** `git -C "$MAIN_ROOT" fetch origin main`. Then pin the branch to `origin/main` explicitly rather than forking off whatever the shared checkout currently has checked out — a concurrent session may have moved the primary tree's HEAD (the shared-tree branch-creation race): `git -C "$MAIN_ROOT" branch --no-track "$SLUG" origin/main`. If that branch already exists with no worktree (a leftover from an aborted create), reuse it under `--resume`; otherwise refuse `BRANCH_EXISTS`.
+3. **Provision.** `"$WT_SCRIPT" create "$SLUG"` in a background Bash call (`run_in_background`), because its installs queue behind other gates and can outlast the foreground limit. The next step waits for the call's notification and reads its exit status. Because the branch already exists at `origin/main`, `worktree.sh` checks it out into `$WT_PATH` (it does not fork a new branch off HEAD), then runs the repo's provisioning (for example: an isolated database stack, dependencies, seed-data restore, pending migrations, seed — **can take a few minutes**, heavy by design). A non-zero exit means `worktree.sh` already auto-rolled-back its partial state; surface the script's stderr as `WORKTREE_PROVISION_FAILED` and stop.
+4. **Verify base == origin/main.** `git -C "$WT_PATH" rev-parse HEAD` must equal `git -C "$MAIN_ROOT" rev-parse origin/main`. Mismatch → refuse `WORKTREE_BASE_DRIFT`, tear the worktree down (`cleanup-worktree.sh <SLUG>`), and stop. This is the "verify the new base == `origin/main`" gate the shared-tree race demands.
+5. **Re-anchor.** Set the working directory to `$WT_PATH` for every subsequent stage. All `npm run lint|typecheck|test`, all DB access, `/plan-lint`, `/open-pr`, and `/review-pr-v2` run from inside `$WT_PATH` against its own isolated dependencies and database.
 
 ### Plan file location
 
@@ -204,7 +205,7 @@ Run it from the anchored directory (`$WT_PATH` when provisioned or adopted, the 
 
 ### After merge
 
-Once the chunk's PR is merged, tear the worktree down with `/cleanup-worktree <SLUG>` (removes the worktree, its isolated dev stack, and the local branch). `/execute-plan` does not clean up — the worktree must survive for `/open-pr` + `/review-pr-v2` + merge.
+`/merge-and-cleanup <SLUG>` merges the chunk's PR once it clears the merge bar, then removes the worktree, its isolated dev stack, and the local branch. `/execute-plan` does not clean up — the worktree must survive for `/open-pr` + `/review-pr-v2` + merge.
 
 ---
 
@@ -227,7 +228,7 @@ Per the project `CLAUDE.md`'s test-driven development rule and the chunk plan's 
 
 ### 1. Read the "Tests to add" section verbatim
 
-Each enumerated case has a behavior under test + assertion shape (per `P-CHUNK-TEST-PATHS` — actual file paths come from the test layout, not the plan body).
+Each row is a proof obligation: a behavior that must be proven, the observable that fails on a wrong implementation, and the range or boundary to cover. You design the cases: the golden path, the error paths, and the boundaries the obligation names, each asserting that observable. A literal case the plan names is required as written. File paths come from the test layout, not the plan body (per `P-CHUNK-TEST-PATHS`).
 
 ### 2. Determine test file paths
 
@@ -245,7 +246,7 @@ Per the chunk plan's "Tests to add" specification. Make each test:
 
 - Name the behavior under test in the description (`it('returns null when the user is not authenticated', ...)`)
 - Assert the exact expected output / state / side effect.
-- Cover both golden path AND the edge cases the plan enumerates.
+- Cover the golden path, the error paths, and every range or boundary the obligation names.
 - Use existing test conventions (mocking patterns, fixture loading, setup/teardown) — Do not invent new patterns. Read sibling test files first.
 
 ### 4. Run the new tests; expect RED
@@ -337,27 +338,24 @@ Output a per-item table:
 
 Any FAIL → diagnose. If implementation gap → fix. If the AC is genuinely unverifiable as written → surface as `PLAN_AMENDMENT_NEEDED` (the AC was vague enough to slip past `/plan-lint`).
 
-Do not mark the chunk implemented until every AC observably passes.
+Do not mark the chunk implemented until every AC observably passes. An AC that names a full test suite is observed on CI after the PR opens (§ CI verification). Mark it `CI` in the table until then.
 
 ---
 
 ## Pre-PR verification
 
-Per `CLAUDE.md` § "CI Verification (Non-Negotiable)" and § "Pre-Existing Failures", before opening a PR run the full local CI equivalent:
+`~/.claude/skills/_review-common/ci-gates.md` says which gates run here and which run on CI. Read it. Before opening the PR, run its **local set**, plus:
 
 ```bash
-cd mobile && npm run lint
-cd backend && npm run lint && npm run typecheck && npm test
-cd mobile && npm test
 python3 ~/.claude/skills/plan-lint/lint.py <chunk-plan-path>
 ```
 
-(Adjust commands per the project's actual scripts.)
+With `--no-pr`, or in a repo its § When it applies rules out, run every gate locally in full instead.
 
 - **All green** → proceed to the auto-open.
-- **Any RED** → fix and re-run. Do not push code that will fail CI.
+- **Any RED** → fix it and re-run the local set on the final tree. Do not push code you know will fail CI.
 
-Because `/execute-plan` no longer runs an upfront baseline, this full-suite run is where a pre-existing failure first surfaces — distinguish it from a regression per § Hard rules § Pre-existing failures before treating a RED as caused by this chunk.
+`/execute-plan` runs no upfront baseline, so a pre-existing failure first surfaces here or on CI. Distinguish it from a regression per § Hard rules § Pre-existing failures before treating a RED as caused by this chunk.
 
 If a regression appears that the new tests don't cover (the implementation broke a pre-existing test):
 
@@ -372,11 +370,11 @@ Never weaken or skip a failing pre-existing test to make implementation pass.
 
 ## Auto-open the PR (inline)
 
-On a **COMPLETE** verdict, `/execute-plan` opens the chunk's PR into `main` **automatically and inline** — it runs the `git` / `gh` steps directly and does **not** invoke the `/open-pr` skill. Going through Bash keeps this out of `~/.claude/hooks/block-self-scheduling.sh` (which guards only the `Skill` tool), so no confirm prompt fires. This is a sanctioned auto-open, per your project's conventions.
+Once Pre-PR verification is green, `/execute-plan` opens the chunk's PR into `main` **automatically and inline** — it runs the `git` / `gh` steps directly and does **not** invoke the `/open-pr` skill. Going through Bash keeps this out of `~/.claude/hooks/block-self-scheduling.sh` (which guards only the `Skill` tool), so no confirm prompt fires. This is a sanctioned auto-open: the hook exists to stop Claude chaining into `/open-pr` on its own, and a green `/execute-plan` run is the one place that chain is wanted.
 
-**COMPLETE requires all of:** every Acceptance criterion observed PASS; Pre-PR verification green (typecheck / lint / test / `/plan-lint`); the working tree contains only the chunk's intended changes plus recorded ancillary fixes (no stray files, debug prints, or staged `.scratch/` artifacts).
+**Opening requires all of:** every Acceptance criterion observed PASS, except those marked `CI`; Pre-PR verification green (the local set and `/plan-lint`); the working tree contains only the chunk's intended changes plus recorded ancillary fixes (no stray files, debug prints, or staged `.scratch/` artifacts).
 
-**Gate — do not open on a BLOCKED verdict.** If the run surfaced any blocker (`OPEN_QUESTION`, `PLAN_AMENDMENT_NEEDED`, `REPO_STATE_DRIFT`, a RED gate, or an unobserved AC), the verdict is **BLOCKED** — the NEEDS-USER-INPUT equivalent. Skip the auto-open, surface the blocker + its resolution path, and stop. Also skip when `--no-pr` was passed: leave the tree ready and emit the `--no-pr` template below.
+**Gate — do not open on a BLOCKED verdict.** If the run surfaced any blocker (`OPEN_QUESTION`, `PLAN_AMENDMENT_NEEDED`, `REPO_STATE_DRIFT`, a RED local gate, or an unobserved AC not marked `CI`), the verdict is **BLOCKED** — the NEEDS-USER-INPUT equivalent. Skip the auto-open, surface the blocker + its resolution path, and stop. Also skip when `--no-pr` was passed: leave the tree ready and emit the `--no-pr` template below.
 
 Steps (follow the project's commit/PR conventions — `type: description` commits, no AI-attribution trailer):
 
@@ -387,7 +385,14 @@ Steps (follow the project's commit/PR conventions — `type: description` commit
 5. **Open the PR:** `gh pr create --base main --head "$BRANCH" --title "<type>(<scope>): <chunk summary>" --body "<structured body: brief Goals served, acceptance criteria, ancillary fixes; reference the spec.md sections per the brief>"`.
 6. Report the PR URL on the verdict's `**PR opened:**` line.
 
-After the PR is open, **stop** — the next section covers why `/execute-plan` never runs `/review-pr-v2` itself.
+### CI verification
+
+After the PR is open, get the full gates from CI per `~/.claude/skills/_review-common/ci-gates.md` § Full set, on CI. Then set every AC marked `CI` to PASS or FAIL.
+
+- **Green** → the verdict is **COMPLETE**.
+- **Red** → fix the cause in this run, commit, push to the same PR and wait on the new commit. The test-first and Factoring Contract rules still bind those fixes. A failure that can't be fixed inside them is **BLOCKED**, with the PR left open and its URL in the verdict.
+
+Then **stop**: the next section covers why `/execute-plan` never runs `/review-pr-v2` itself.
 
 `--no-pr` verdict template (when `/execute-plan` was invoked with `--no-pr`):
 
@@ -432,8 +437,9 @@ Once the PR is open, the next step is `/review-pr-v2` — the post-execution rev
 **Implementation:** <files modified: N>; Factoring Contract honored: <Owns-only edits: bool>
 **Acceptance criteria:** <N/N items observed>
 
-**Pre-PR verification:**
-  - typecheck: PASS  - lint: PASS  - test: PASS  - /plan-lint: PASS
+**Local gates before the push:**
+  - typecheck: PASS  - lint: PASS  - affected tests: PASS  - /plan-lint: PASS
+**Full gates on CI:** <green @ short-sha | red: failed jobs | run locally in full: reason>
 
 **Ancillary fixes (pre-existing issues fixed in passing):** <N>
   - <one-line per fix>
@@ -456,22 +462,22 @@ Worktree: <name per § Final line: the worktree name>
 - **Worktree provisioning is mandatory when your project provides a worktree bootstrap script.** Implementation never runs in the primary checkout: the skill creates an isolated worktree off `origin/main` via `worktree.sh` and re-anchors every write/verify stage (HEAD record through `/open-pr` + `/review-pr-v2`) there. Skipped only with `--no-worktree` or when already inside a linked worktree. The base is pinned to `origin/main` and verified after creation; a mismatch is `WORKTREE_BASE_DRIFT` and stops. Without a root `worktree.sh` the stage is a no-op.
 - **The worktree name is always the last line.** Every exit, including refusals, ends with the `Worktree:` line from § Final line: the worktree name, derived from `git rev-parse --show-toplevel`. Nothing follows it.
 - **HEAD record is mandatory, with drift checkpoints; plan-readiness re-lint and baseline health are intentionally skipped** (§ HEAD record above for why). HEAD is captured once and re-checked at the entry to Acceptance-criteria sweep and immediately before the auto-open; any drift is `REPO_STATE_DRIFT` and the skill does not auto-restart.
-- **TDD is non-negotiable.** Every "Tests to add" case is written and confirmed RED before the corresponding implementation code is written. Tests are never modified to fit the implementation — if a test is wrong, the chunk plan is wrong and the user re-invokes `/plan-author`.
+- **TDD is non-negotiable.** Tests proving every "Tests to add" obligation are written and confirmed RED before the corresponding implementation code is written. Tests are never modified to fit the implementation — if a test is wrong, the chunk plan is wrong and the user re-invokes `/plan-author`.
 - **Tests-as-spec is non-negotiable.** Per the project `CLAUDE.md` test-driven development rules (tests are the executable spec; removal criteria), tests are not removable or weakenable to make implementation pass. Removing or weakening a test surfaces as `PLAN_AMENDMENT_NEEDED` and stops; the user must justify the removal against spec.md before any test change lands.
 - **Factoring Contract is binding.** Edits outside the chunk plan's `Owns (writes)` set, additions to `Forbidden`, or expansion beyond `Single concern` are forbidden operations; surface as `PLAN_AMENDMENT_NEEDED`. The narrow trivial-fix carve-out (≤3 lines, no behavior change, no test gap) is the only exception.
 - **Out of scope is binding.** The chunk plan's "Out of scope" section names work that explicitly does not happen in this chunk; pulling adjacent fixes in is a Factoring Contract violation (modulo the trivial-fix carve-out).
 - **Decisions.md is read-only at execution time.** The implementer never edits `decisions.md`; if a finding requires amending it, surface as `OPEN_QUESTION`.
 - **Engineering-plan.md is read-only at execution time.** Frozen once approved per `features/README.md`. If a finding requires amending it, surface as `OPEN_QUESTION` and the user re-invokes `/engineering-plan-author`.
-- **Pre-existing failures are zero-tolerance.** Per CLAUDE.md, "every session should leave the codebase strictly better than you found it." Because the upfront baseline check is skipped, pre-existing typecheck / lint / test failures surface at Pre-PR verification (the full-suite run before `/open-pr`); fix them there — in touched OR untouched files — and surface them in the verdict's ancillary-fixes line. A failure clearly unrelated to the chunk's diff is a pre-existing failure to fix, not a regression from this chunk.
-- **Pre-PR verification is mandatory.** Full local CI equivalent runs before the auto-open.
+- **Pre-existing failures are zero-tolerance.** Per CLAUDE.md, "every session should leave the codebase strictly better than you found it." Because the upfront baseline check is skipped, pre-existing typecheck / lint / test failures surface at Pre-PR verification or on CI; fix them in this run — in touched OR untouched files — and surface them in the verdict's ancillary-fixes line. A failure clearly unrelated to the chunk's diff is a pre-existing failure to fix, not a regression from this chunk.
+- **Both gate runs are mandatory.** The local set is green before the auto-open, and CI is green on the PR's final commit before COMPLETE (`~/.claude/skills/_review-common/ci-gates.md`).
 - **Package management discipline.** Per the project `CLAUDE.md`, never use `--legacy-peer-deps` or `--force` to bypass dependency conflicts; resolve them properly. Where the project has database-protection rules (for example, a safe migration wrapper in place of the raw migration command), follow them.
-- **PR is auto-opened inline; review is not.** On a COMPLETE verdict (unless `--no-pr`), `/execute-plan` opens the chunk's PR into `main` itself — inline `git commit` + `git push` + `gh pr create`, **not** via the `/open-pr` skill, so `block-self-scheduling.sh` never fires. A BLOCKED verdict skips the auto-open and surfaces the blocker instead. `/execute-plan` does **not** run `/review-pr-v2` — that runs in a fresh context the user starts (`--no-review` is now a no-op).
+- **PR is auto-opened inline; review is not.** Once Pre-PR verification is green (unless `--no-pr`), `/execute-plan` opens the chunk's PR into `main` itself — inline `git commit` + `git push` + `gh pr create`, **not** via the `/open-pr` skill, so `block-self-scheduling.sh` never fires. A BLOCKED verdict skips the auto-open and surfaces the blocker instead. `/execute-plan` does **not** run `/review-pr-v2` — that runs in a fresh context the user starts (`--no-review` is now a no-op).
 - **Always** prefer `Read` / `Edit` / `Write` over Bash for file I/O (per global CLAUDE.md tool-selection rule).
 - **Never** mark the chunk implemented while any gate is RED, any AC is unobserved, or any blocker is unresolved.
 
 ## Compliance self-check (before the auto-open)
 
-Before opening the PR, confirm every Hard rule above holds — Status/sidecar refusals honored, full authority-stack and Context-pack read, worktree provisioning correct, HEAD checkpoints clean, TDD and Tests-as-spec upheld, Factoring Contract respected, every AC observed PASS, Pre-PR verification green, decisions.md/engineering-plan.md/chunk plan untouched, no bypassed package/migration guards. Any gap blocks the auto-open.
+Before opening the PR, confirm every Hard rule above holds — Status/sidecar refusals honored, full authority-stack and Context-pack read, worktree provisioning correct, HEAD checkpoints clean, TDD and Tests-as-spec upheld, Factoring Contract respected, every AC observed PASS or marked `CI`, Pre-PR verification green, decisions.md/engineering-plan.md/chunk plan untouched, no bypassed package/migration guards. Any gap blocks the auto-open.
 
 ---
 
@@ -482,7 +488,7 @@ Before opening the PR, confirm every Hard rule above holds — Status/sidecar re
 - **Engineering plan declares `Code deps` not yet shipped**: stop. Surface: "this chunk depends on `<other-slug>`, which is not yet on `main`. Implement `<other-slug>` first, OR re-invoke `/engineering-plan-author` if the dep is incorrect."
 - **Cross-chunk file conflict** (this chunk's Owns set overlaps another in-flight chunk's Owns set): stop. Surface as `OPEN_QUESTION` — the engineering plan claimed parallelism that doesn't hold.
 - **Plan claims tests that already exist with the same name**: this is the "test passes immediately because behavior already exists" case under Test-first authoring step 4. Surface as `PLAN_AMENDMENT_NEEDED`.
-- **TDD cycle reveals the chunk plan's "Tests to add" is incomplete** (implementation passes the listed tests but other tests fail): surface as `PLAN_AMENDMENT_NEEDED`. The chunk plan should have enumerated the regression-protection tests too.
+- **TDD cycle reveals the chunk plan's "Tests to add" is incomplete** (implementation passes the listed tests but other tests fail): surface as `PLAN_AMENDMENT_NEEDED`. The chunk plan should have stated an obligation for that behavior too.
 - **Mid-implementation discovery of a needed cross-cutting change** (e.g., implementing the chunk reveals a missing helper that other code paths also need): stop. Surface as `OPEN_QUESTION`. The right move is either (a) extract to a separate chunk via engineering-plan amendment, or (b) include the helper in this chunk's Owns set via plan amendment. Either way, the user re-plans, not the implementer.
 - **HEAD changes mid-execution**: emit `REPO_STATE_DRIFT`. User re-runs.
 - **Worktrees**: When the project provides a worktree bootstrap script, `/execute-plan` provisions its own isolated worktree off `origin/main` (see **Worktree provisioning**) unless `--no-worktree` is passed or it is already running inside a linked worktree. Per CLAUDE.md "Git Worktrees", each worktree has independent dependencies and its own dev-services stack; HEAD record, Pre-PR verification, `/open-pr`, and `/review-pr-v2` all run in that worktree, and the PR opens against its branch. If invoked from inside an existing linked worktree, the skill proceeds in place without nesting.
@@ -498,6 +504,6 @@ Before opening the PR, confirm every Hard rule above holds — Status/sidecar re
 - **`/open-pr`** is the manual path under `--no-pr`; on a clean completion `/execute-plan` opens the PR inline instead of calling it.
 - **`/review-pr-v2`** is the post-execution gate `/execute-plan` never runs — the user starts it in a fresh context so the review is independent of the session that wrote the code.
 - **`/engineering-plan-author`** / **`/brief-author`** — re-invoked upstream when the chunk plan reveals a defect at that layer; this skill never edits either artifact itself.
-- **`/cleanup-worktree`** tears down the worktree this skill provisions, after the chunk's PR is merged; `/execute-plan` itself never cleans up.
+- **`/merge-and-cleanup`** merges the chunk's PR and tears down the worktree this skill provisions; `/execute-plan` itself never cleans up.
 
 The five-skill chain — `/brief-author` → `/engineering-plan-author` → `/plan-author` → `/execute-plan` → `/review-pr-v2` — is the canonical feature-delivery pipeline for this project, making hallucinated work, weakened tests, and Factoring Contract violations at-author-time defects rather than at-review-time ones.

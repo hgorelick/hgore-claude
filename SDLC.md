@@ -85,13 +85,19 @@ Once a chunk plan is APPROVED, `/execute-plan` implements it:
 - **test-first** — the test that proves the behavior comes before the code that satisfies it;
 - **one chunk = one PR** — the unit of review stays small enough to actually review.
 
-On a clean **COMPLETE** verdict, `/execute-plan` opens the chunk's PR into `main` for you. It does this *inline* — a direct commit / push / `gh pr create`, not by invoking `/open-pr` — so the self-scheduling guard never has to fire on the pack's own automation. If execution ends BLOCKED, it opens nothing and tells you why.
+Once the local gates (typecheck, lint, affected tests) are green, `/execute-plan` opens the chunk's PR into `main` for you, then waits for the full suites on CI. A COMPLETE verdict needs CI green on the PR's final commit. It does this *inline* — a direct commit / push / `gh pr create`, not by invoking `/open-pr` — so the self-scheduling guard never has to fire on the pack's own automation. If execution ends BLOCKED, it opens nothing and tells you why.
 
-Then `/review-pr-v2` runs the adversarial tribunal on the actual PR — the same author-then-prosecute pattern, now against the diff and the passing gates. It applies fixes, re-runs the gates, commits, and posts the verdict to the PR. After merge, `/cleanup-worktree` tears the chunk's worktree down.
+Then `/review-pr-v2` runs the adversarial tribunal on the actual PR — the same author-then-prosecute pattern, now against the diff and the passing gates. It applies fixes, re-runs the gates, commits, and posts the verdict to the PR. A code PR is ready to merge after two consecutive APPROVED verdicts with no new code in between. `/merge-and-cleanup` checks that bar, merges, and tears the chunk's worktree down.
 
 When a plan's **last chunk** has merged, `/ep-close` seals it: the closed marker goes into the plan, the closure is bound in `decisions.md`, and every plan-layer skill refuses to add chunks to it from then on. Later scope routes to an open sibling track, a new track, or a new feature — never back into a shipped plan. Invoking `/ep-close` *is* the statement that the implementation is finished; the skill trusts the invocation rather than re-auditing the shipped chunks.
 
 There's a matching automation at the plan layer: when `/plan-review-v2` returns APPROVED **twice in a row**, it opens the plan-doc PR inline, the same way and for the same reason.
+
+### Waves and the orchestrator
+
+Chunks in the same wave of an engineering plan don't depend on each other, so they can move together. The `/parallel-*` skills run one step on every chunk of a wave at once, each in a fresh lane in its own worktree. Context hygiene carries over: a review lane is a new process that never saw the code being written.
+
+One session can be named the **orchestrator**. It chains the parallel steps (author, review, merge, execute, review, merge, next wave) and brings you only decisions. Its lanes run as separate processes, and its state lives on a board on disk, so you can clear its context at any time without losing work. A local dashboard shows the board, the lanes, and the PRs, and lets you answer a decision with one click. You stay the director: every blocker still goes through `/explain-blockers`, and anything outward-facing beyond a merge at the bar still needs your yes.
 
 ## Context hygiene — the practice that makes the reviews honest
 

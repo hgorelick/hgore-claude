@@ -28,7 +28,7 @@ These resolve known oscillation hazards. Persona agents apply silently. Findings
 
 ## Chunk plan review (`/plan-review-v2`)
 
-**P-CHUNK-TEST-PATHS — Enumerate test cases vs don't pre-commit to test paths.** Test cases in the plan are described by *behavior + assertion shape*. Actual test file paths come from the test layout the audit recorded — never invented in the plan body. A finding requesting a specific test path is invalid; a finding requesting more behavior/assertion specificity is valid.
+**P-CHUNK-TEST-PATHS — State proof obligations vs don't pre-commit to tests.** The plan's tests are proof obligations: the behavior, the observable that fails on a wrong implementation, and the range or boundary covered. Actual test file paths and the cases under each obligation come from the implementer under TDD — never invented in the plan body. A finding requesting a specific test path, or more cases, fixtures or helpers under an obligation that already covers the behavior, is invalid. A finding naming a behavior with no obligation, or an obligation that would pass on a wrong implementation, is valid.
 
 **P-CHUNK-COMMANDS — Concrete commands vs flexibility.** Verification commands come from `package.json` / `Cargo.toml` / `Makefile` that the audit confirmed exist. A finding requesting a command that doesn't exist is invalid; the fix is to use the existing command.
 

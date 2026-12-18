@@ -46,6 +46,7 @@ For artifacts under `features/`, slug derivation follows `_plan-common/layout.md
   "round_number": 1,
   "reset_streak": 0,
   "last_clean_round": null,
+  "round_ceiling": null,
   "clean_section_hashes": { "<H2 heading text>": "<sha256 of the section body>" },
   "ceiling_residuals": [
     { "path_or_section": "<section or file:line>", "summary": "<one-line>", "severity": "<as filed>", "raised_in_round": 9 }
@@ -135,11 +136,11 @@ The host passes the settled-section list into every persona prompt (`agent-promp
 
 ## Round ceiling
 
-A review is re-invoked by hand, one round per invocation, so it has no natural stop. `ROUND_CEILING = 8`: from that round on, the orchestrator admits a **new** blocker only when it is `HARD`, `CRITICAL` or `HIGH`, and meets the Settled-section bar's clause (a) whether or not its section is settled. Every other new finding goes to `ceiling_residuals` rather than to `prior_blockers`, and it does not affect the verdict.
+A review is re-invoked by hand, one round per invocation, so it has no natural stop. `ROUND_CEILING = 8`, or the state file's `round_ceiling` when it is a number (the director's per-artifact override): from that round on, the orchestrator admits a **new** blocker only when it is `HARD`, `CRITICAL` or `HIGH`, and meets the Settled-section bar's clause (a) whether or not its section is settled. Every other new finding goes to `ceiling_residuals` rather than to `prior_blockers`, and it does not affect the verdict.
 
 Blockers already open when the ceiling is reached stay open until resolved. The verdict at or past the ceiling renders one extra director decision in `/explain-blockers` shape: ship with the listed `ceiling_residuals` (each becomes a tracked issue or a `decisions.md` acceptance row), or keep reviewing. The ceiling filters what the orchestrator admits, never what personas report — personas still report everything they find, so the residual list is complete.
 
-**Engineering-plan layer: residuals land in `residuals.md`.** The state file is a local cache no authoring skill reads, so at this layer every ceiling-diverted finding is also appended, in the same round, to the feature's tracked residuals file (`features/<feature>/residuals.md`; `<plan-root>/residuals.md` under the tracked layout). That file is the only channel by which a residual reaches a chunk plan. It has one ``## `<chunk-slug>` `` heading per chunk-index row in index order, then `## Manual gates`, then `## Plan-wide`. Each row is `- [ ] <one-line finding, plain words, no line numbers> (<severity>, round <N>)` under the chunk that owns the fix. A finding two chunks own is a row under each, a Manual gates row names its gate, and a Plan-wide row names the chunks it touches. Before appending, drop a finding an open row already states. On the first diverted finding, create the file with the header `features/README.md` § Carried residuals describes. A ticked row is closed: never untick or delete one. `/plan-author` reads the file and `/plan-review-v2` enforces it (`RESIDUAL_UNDISPOSED`). At this layer the ship-or-keep question's "ship" branch is these rows, not issues or acceptance rows.
+**Engineering-plan layer: residuals land in `residuals.md`.** The state file is a local cache no authoring skill reads, so at this layer every ceiling-diverted finding is also appended, in the same round, to the feature's tracked residuals file (`features/<feature>/residuals.md`; `<plan-root>/residuals.md` under the tracked layout). That file is the only channel by which a residual reaches a chunk plan. It has one ``## `<chunk-slug>` `` heading per chunk-index row in index order, then `## Manual gates`, then `## Plan-wide`. Each row is `- [ ] <one-line finding, plain words, no line numbers> (<severity>, round <N>)` under the chunk that owns the fix. A finding two chunks own is a row under each, a Manual gates row names its gate, and a Plan-wide row names the chunks it touches. Before appending, drop a finding an open row already states. On the first diverted finding, create the file with the header `features/README.md` § Carried residuals describes. A ticked row is closed: never untick or delete one. `/plan-author` reads the file and `/plan-review-v2` enforces it (`RESIDUAL_UNDISPOSED`). At this layer the ship-or-keep question's "ship" branch is these rows, not issues or acceptance rows. The PR layer appends to the same file, in the same row format, for every note it leaves a later chunk (`/review-pr-v2` § Notes for later chunks); its parenthesis reads `(<severity>, PR <N> review, invocation <M>)`.
 
 ## Capture priority for `user_decision`
 
@@ -164,6 +165,7 @@ After the verdict renders, write:
 - `round_number` ← incremented
 - `reset_streak` ← incremented when this round was APPROVED-with-material-fixes, else 0 (chunk-plan layer)
 - `last_clean_round` + `clean_section_hashes` ← on a clean verdict only, from the post-fix artifact; a NEEDS_USER_INPUT round leaves both unchanged
+- `round_ceiling` ← carried over unchanged when present; never written otherwise (only the director sets it)
 - `ceiling_residuals` ← appended with this round's ceiling-diverted findings (never cleared automatically); at the engineering-plan layer the same findings are appended to `residuals.md` per § Round ceiling
 - `prior_blockers` ← rebuilt from this round's open blockers
 - `recently_resolved_blockers` ← extended per the capture priority; entries past their `carry_forward_until_round` dropped

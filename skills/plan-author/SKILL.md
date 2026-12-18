@@ -15,7 +15,8 @@ Produces or rewrites a per-chunk implementation plan. This is the layer where `/
   - `<feature>/<track>/<chunk-slug>` — a chunk of a **tracked** feature (one whose engineering plans live under `features/<feature>/plans/<track>/`). See below.
   - OR `<absolute-or-relative-path>.md` — for `.scratch/` plans or other locations.
   - `--draft` — quick-exploration mode; skip Plan-lint, Ground-truth audit, and the Prose-Density gate. The Concern gate STILL runs in `--draft` mode (self-disclosed multi-concern bundling is a fatal scope error).
-  - `--no-worktree` — (when your project provides a worktree bootstrap script) skip **Plan-worktree provisioning** and author in the current checkout. Use when you deliberately want the plan written in place — e.g. you are already set up in the tree you want it to land in, or you are consciously not using a per-plan branch.
+  - `--no-worktree` — (worktree.sh repos only) skip **Plan-worktree provisioning** and author in the current checkout. Use when you deliberately want the plan written in place — e.g. you are already set up in the tree you want it to land in, or you are consciously not using a per-plan branch.
+  - `--index <NN>` — the creation index for a new plan, used in place of the computed one. `/parallel-plan-author` passes it, because plans authored at once in separate worktrees would otherwise all compute the same next index. Ignored when the plan already has an index (see [Creation index](#creation-index) § Reuse).
 
 **The author runs once per cycle.** It produces the first draft; the next step in the cycle is to run `/plan-review-v2`, and the session agent then applies its findings — plus your blocker resolutions — directly to the chunk plan. The author is not re-invoked to apply changes. There is no `--rewrite` flag. When the target chunk plan already exists on disk or its author sidecar is present, invoke `/plan-author <feature>/<chunk-slug>` again only for an explicit clean-slate re-author (ask in plain language); that fresh run treats the existing file as a carry-forward constraint (see Source ingest), reuses the creation index, and does not re-introduce a defect class the user already closed.
 
@@ -52,7 +53,7 @@ Implementation plans are written to disk with a **creation-index filename prefix
 
 - **The prefix is a glance-ordering affordance, not identity.** The slug stays prefix-free *everywhere else*: the H1 (`# Chunk: \`cascade-direction-neutral\``), the `**Slug:**` line, the sidecar key (`<feature>__<chunk-slug>.json`), the engineering-plan chunk-index row, every `decisions.md` citation, and the PR branch. Only the on-disk filename carries `<NN>-`. `/plan-lint` strips the prefix before deriving the slug, so the position-encoded-slug rule still rejects a number that leaks into the *identity*.
 - **Format:** two-digit zero-padded, monotonically increasing per feature in authoring order — `01`, `02`, … `99`. Zero-padding keeps the lexical `ls` sort aligned with numeric order. (A feature that exceeds 99 chunks pads to three digits from the point of overflow.)
-- **Assignment (new plan):** glob `<plan-root>/implementation/*.md`; the next index is `max(highest existing prefix, plan-file count) + 1`, zero-padded. The count term keeps the number sensible even when some plans in the folder are still bare (un-backfilled). Indices are **per plan root**, not per feature: two tracks of the same feature each start at `01`, because the prefix orders a directory listing and each track has its own. Record it in the sidecar's `creation_index`.
+- **Assignment (new plan):** glob `<plan-root>/implementation/*.md`; the next index is `max(highest existing prefix, plan-file count) + 1`, zero-padded. The count term keeps the number sensible even when some plans in the folder are still bare (un-backfilled). Indices are **per plan root**, not per feature: two tracks of the same feature each start at `01`, because the prefix orders a directory listing and each track has its own. When `--index <NN>` was passed, use it instead of computing one. Record it in the sidecar's `creation_index`.
 - **Reuse (re-authoring an existing plan):** the index is assigned once, at first creation, and is **stable for the life of the chunk** — never renumbered. When a plan file for this slug already exists, write back to its *current* filename (read `creation_index` from the sidecar, or take the prefix already on the file). A re-authoring run that lands NEEDS_USER_INPUT writes the partial draft back to that same filename.
 - **Legacy / unprefixed files:** a plan authored before this convention keeps its bare `<chunk-slug>.md` name — re-authoring writes back to the existing filename and never renames it. Migrating old plans to the `<NN>-` convention is a separate, wholesale one-off (a backfill ordered by git history), not something this skill does lazily.
 - **Scratch plans are not indexed.** `.scratch/<name>.md` plans are free-standing exploration with no feature ordering; they keep their bare `<name>.md` filename, and the sidecar omits `creation_index`.
@@ -76,7 +77,7 @@ State load (deterministic; ~5 seconds)
 Plan-worktree provisioning (when a bootstrap script exists; deterministic; plain `git worktree add` off origin/main — the script itself is NOT used)
   ├─ No-op (author in place) when: --no-worktree, .scratch/ plan, already inside a linked worktree, or no worktree bootstrap script
   ├─ SLUG = the chunk's prefix-free slug; reuse .worktrees/<SLUG>-plan if it exists on branch <SLUG>-plan; else create off origin/main
-  │   (git fetch origin main; git branch <SLUG>-plan origin/main; git worktree add .worktrees/<SLUG>-plan <SLUG>-plan)
+  │   (git fetch origin main; git branch --no-track <SLUG>-plan origin/main; git worktree add .worktrees/<SLUG>-plan <SLUG>-plan)
   ├─ Re-anchor cwd to the worktree — every read below (authority stack, read-set, sibling plans)
   │   AND the final plan write happen there; the sidecar + temp drafts stay at their ~/.claude/cache + /tmp paths
   └─ Cold-create fallback: if the fresh worktree lacks the authority stack (brief/EP unmerged), read it from the
@@ -97,6 +98,9 @@ Source ingest (deterministic; ~60 seconds — runs inside the plan worktree when
   ├─ Read CLAUDE.md, MEMORY.md, project memory
   ├─ Read schema.prisma, operations.graphql, sibling chunk plans for shape consistency
   └─ Build invariants ledger, identifier ledger, decisions ledger
+
+Dependency gate (deterministic; HARD-blocking)
+  └─ Any dep not merged on origin/main → refuse DEPS_UNMERGED; no plan file written
 
 Concern gate (deterministic — HARD-blocking unless carry-forward applies)
   ├─ Extract chunk description from the engineering-plan chunk index row located in Source ingest
@@ -122,8 +126,11 @@ Draft (LLM judgment; main thread)
   ├─ §Kill criteria states ≥1 falsifiable stop condition
   ├─ §Owns enumerates files the chunk owns; every owned file has a one-line description
   ├─ §Contracts changed lists new types/functions/schema-fields/operations the chunk introduces
-  ├─ §Tests to add describes test cases by behavior + assertion shape (never pre-commit to test paths
-  │   per `P-CHUNK-TEST-PATHS`)
+  ├─ §Tests to add states proof obligations, not test cases: each row is one behavior that must be
+  │   proven, the observable that fails on a wrong implementation, and the input range or boundary
+  │   the proof must cover. The implementer writes the cases under TDD. Name a literal case only when
+  │   the value itself is the contract (a measured threshold, a past-regression input, a fixed set).
+  │   Never pre-commit to test paths per `P-CHUNK-TEST-PATHS`
   ├─ §Acceptance criteria is verifiable (npm test passes, npm run typecheck passes, specific commands)
   ├─ §Review checklist is short — calls out the load-bearing things a reviewer must verify
   ├─ §Out of scope cites decisions.md entries that defer adjacent work
@@ -289,7 +296,7 @@ Follows `~/.claude/skills/_author-common/authoring-worktree.md` — the same con
 
 ### After authoring
 
-`/plan-author` does not commit, push, or open a PR — the plan file simply lands on the `<SLUG>-plan` branch in the worktree. Run `/plan-review-v2` from inside the plan worktree (the plan and its authority stack resolve there), then commit + `/open-pr` when clean. After the plan PR merges, tear the worktree down with `/cleanup-worktree <WT_NAME>` (or `git worktree remove` — the plain worktree has no Postgres stack, so `/cleanup-worktree`'s DB teardown is a guarded no-op for it).
+`/plan-author` does not commit, push, or open a PR — the plan file simply lands on the `<SLUG>-plan` branch in the worktree. Run `/plan-review-v2` from inside the plan worktree (the plan and its authority stack resolve there), then commit + `/open-pr` when clean. Merge the plan PR and tear the worktree down with `/merge-and-cleanup <WT_NAME>`. The plain worktree has no dev stack, so its stack teardown is a guarded no-op.
 
 ---
 
@@ -317,6 +324,16 @@ Build:
 - **Invariants ledger** — every brief Goal + every engineering-plan invariant the chunk enforces.
 - **Identifier ledger** — every existing identifier the chunk references (functions, types, schema fields, helpers, test patterns from sibling tests). Each gets a verification source.
 - **Decisions ledger** — every decisions.md entry the chunk cites.
+
+---
+
+## Dependency gate
+
+A plan is written against `origin/main` as it stands. Work that has not merged has no settled shape to plan against, so a plan never depends on it. This gate runs after Source ingest and before the Concern gate. It refuses `DEPS_UNMERGED` and writes no plan file. The sidecar still records the refusal. A plan worktree and branch this run created are removed with `git worktree remove` and `git branch -D`, so the next run starts clean. A reused one stays.
+
+- **Feature chunk.** Run `python3 ~/.claude/skills/_parallel-common/resolve_wave.py <feature-ref> <wave> --mode author` from the main checkout, with the chunk's `Wave` cell as `<wave>`. Read this chunk's row. `hold` → refuse with its `reason`. A plan with no Wave column gets the same check by hand: each Code deps slug, and each `<plan>/slug` ref, counts as merged only when its branch has a merged PR or a non-docs commit on `origin/main` names it. A plan PR never counts.
+- **`fixes/` plan.** Before Draft, decide what the fix builds on. If it needs any unmerged work, refuse and name it. That covers an open PR's changes, a file only an open PR adds, a file an open PR rewrites that the fix also edits, and an unmerged chunk. Check each candidate with `gh pr view <N> --json state`. The drafted `**Depends on:**` line reads `—` or `none`, optionally followed by a parenthetical citing work already merged on `main`.
+- **The refusal names the way forward.** List each unmerged dep with its PR. The plan is authored once they merge.
 
 ---
 
@@ -417,7 +434,12 @@ Mirror this section template:
 - ...
 
 ### Tests to add
-- `<behavior + assertion shape>` — <never a literal test path; describe the test by what it asserts>
+<Proof obligations, not test cases. One row per behavior the chunk changes: what must be
+proven, the observable that fails on a wrong implementation, and the input range or
+boundary the proof covers ("every value in X", "at and past the limit"). The implementer
+writes the cases, fixtures and helpers under TDD. A literal case belongs here only when the
+value is the contract.>
+- <behavior that must hold> — fails if <observable on a wrong implementation>; covers <range or boundary>
 - ...
 
 ### Invariant classes touched
@@ -712,9 +734,10 @@ Once the session agent has applied every resolution, it removes the entire `## P
 
 ## Hard rules
 
-- **Stage order is fixed.** State load → Plan-worktree provisioning → Source ingest → Concern gate → Draft → Brief-conformance gate → Plan-lint gate → Ground-truth audit → Prose-Density gate → Verdict emission. `--draft` skips Plan-lint, Ground-truth audit, and Prose-Density gate; the Concern gate and Brief-conformance gate still run. `--draft` does not skip Plan-worktree provisioning — a draft plan is still written to the `<SLUG>-plan` branch, not the primary checkout.
-- **Plan-worktree provisioning is mandatory when your project provides a worktree bootstrap script** (unless a no-op condition holds), per § Plan-worktree provisioning above. `/plan-author` never commits, pushes, or opens a PR from the worktree — it only writes the plan file; the user runs `/plan-review-v2` there next, then commits + `/open-pr`.
+- **Stage order is fixed.** State load → Plan-worktree provisioning → Source ingest → Dependency gate → Concern gate → Draft → Brief-conformance gate → Plan-lint gate → Ground-truth audit → Prose-Density gate → Verdict emission. `--draft` skips Plan-lint, Ground-truth audit, and Prose-Density gate; the Dependency gate, Concern gate and Brief-conformance gate still run. `--draft` does not skip Plan-worktree provisioning — a draft plan is still written to the `<SLUG>-plan` branch, not the primary checkout.
+- **Plan-worktree provisioning is mandatory in worktree.sh repos** (unless a no-op condition holds), per § Plan-worktree provisioning above. `/plan-author` never commits, pushes, or opens a PR from the worktree — it only writes the plan file; the user runs `/plan-review-v2` there next, then commits + `/open-pr`.
 - **Engineering plan must be CLOSED.** If the engineering-plan-author sidecar's verdict is APPROVED (decisions still undecided) or NEEDS_USER_INPUT, the chunk plan author refuses to run. The session agent binds the cross-chunk decisions in `decisions.md` and marks the engineering plan CLOSED first — the engineering-plan author is not re-invoked.
+- **Dependency gate is HARD-blocking, in every mode including `--draft`.** No plan is written while any of its deps is unmerged, per § Dependency gate.
 - **Concern gate is HARD-blocking unless carry-forward applies.** Triggered only by self-disclosed bundling (the description literally containing `\bN-concern\b`, `\bbundle\b`, or `\bbundling\b`). A draft for a self-admitted multi-concern chunk does not reach Draft when no upstream arbitration is recorded in the engineering-plan reviewer state, the engineering-plan-author state, or the engineering plan's `## Decisions closure` section. Other concern judgments (genuine bundling that the description doesn't self-disclose) are handled semantically by `/plan-review-v2`'s halved-work test, not by this gate.
 - **Plan-Lint is HARD-blocking.** Same as engineering-plan-author.
 - **No length or files-touched gate**, per `_author-common/principles.md` § One concern, one chunk — "File count and plan length are not concern signals." A chunk plan that runs 500+ lines because its single concern's footprint is broad (e.g., a refactor that extracts one helper used in 12 sites) is not refused on size.
@@ -754,7 +777,7 @@ Once the session agent has applied every resolution, it removes the entire `## P
 
 **Plan worktree already exists for this chunk (reuse — a re-author):** `.worktrees/<SLUG>-plan` is on branch `<SLUG>-plan` → adopt it, read the authority stack and write the plan there, skip creation. This is how a re-author of the same chunk plan lands back on its own branch.
 
-**`.worktrees/<SLUG>-plan` exists but is not on branch `<SLUG>-plan`:** refuse `PLAN_WORKTREE_COLLISION` — something else owns the path. The user clears it (`/cleanup-worktree <SLUG>-plan`) or passes `--no-worktree` to author in place.
+**`.worktrees/<SLUG>-plan` exists but is not on branch `<SLUG>-plan`:** refuse `PLAN_WORKTREE_COLLISION` — something else owns the path. The user clears it (`/merge-and-cleanup <SLUG>-plan`) or passes `--no-worktree` to author in place.
 
 **`<SLUG>-plan` branch exists but is checked out elsewhere (live in another worktree/session):** refuse `PLAN_BRANCH_EXISTS`. A branch checked out in a live worktree cannot be checked out again; the user reuses that worktree, cleans it up, or passes `--no-worktree`.
 

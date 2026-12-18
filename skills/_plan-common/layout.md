@@ -158,6 +158,11 @@ complete YYYY-MM-DD -->` frontmatter marker in `engineering-plan.md` (plus a vis
 and `ep_closed: true` in the plan's state sidecars. The frontmatter marker is canonical;
 `/ep-close` is its only writer.
 
+A **closed feature** is listed in `features/lint-config.json` → `closed_features`. Every
+plan under it counts as closed, marker or not, and none of its docs is edited: brief,
+decisions log, plans and chunk plans alike. `/plan-lint` and the `/parallel-*` skills read
+the list. `/ep-close` adds the feature when the plan it closes is the feature's last open one.
+
 A closed plan is a **sealed contract**:
 
 - **No new chunk rows, ever.** Later scope — including scope that naturally belongs to the
